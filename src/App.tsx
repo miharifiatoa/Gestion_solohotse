@@ -18,6 +18,7 @@ const ActeursProjetPage = lazy(() => import("./pages/ActeursProjetPage"))
 const ActeurDetailPage = lazy(() => import("./pages/ActeurDetailPage"))
 const MonEspacePage = lazy(() => import("./pages/MonEspacePage"))
 import ClientAuthModal from "./components/ClientAuthModal"
+import ErrorBoundary from "./components/ErrorBoundary"
 import EquipeAuthModal from "./components/EquipeAuthModal"
 import { AppContext, useAppState } from "./context/AppContext"
 import { BackgroundProvider } from "./context/BackgroundContext"
@@ -158,6 +159,8 @@ export default function App() {
             ref={mainRef}
             className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
           >
+            {/* key={page} : naviguer ailleurs réinitialise le boundary. */}
+            <ErrorBoundary key={page}>
             <Suspense fallback={<PageFallback />}>
               {page === "home" && (
                 <VisitorLandingPage onAuthOpen={appState.openEquipeAuth} />
@@ -177,6 +180,7 @@ export default function App() {
               )}
               {page === "monEspace" && <MonEspacePage />}
             </Suspense>
+            </ErrorBoundary>
           </main>
 
           <Footer />
