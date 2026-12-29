@@ -677,7 +677,7 @@ export async function runImportBatch(
     scope?: string,
   ): Promise<number | undefined> => {
     for (const v of variants(name, full)) {
-      let rows: Row[] = []
+      let rows: Row[]
       try {
         rows = await searchRows(k as any, { nom: v })
       } catch {

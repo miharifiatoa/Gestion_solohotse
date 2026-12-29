@@ -111,7 +111,7 @@ export function splitCellValue(
   const str = String(value).trim()
   if (!str) return []
 
-  let sepsToUse: string[] = []
+  let sepsToUse: string[]
 
   if (separators.includes("auto" as any)) {
     const detected = detectSeparator(str)

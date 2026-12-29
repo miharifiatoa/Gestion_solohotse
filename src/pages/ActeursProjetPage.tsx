@@ -179,7 +179,8 @@ export default function ActeursProjetPage() {
       setSelections((prev) => {
         const next = { ...prev }
         const set = new Set(next[idActeur] ?? [])
-        checked ? set.add(idCible) : set.delete(idCible)
+        if (checked) set.add(idCible)
+        else set.delete(idCible)
         next[idActeur] = set
         return next
       })
