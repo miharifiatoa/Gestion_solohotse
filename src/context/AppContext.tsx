@@ -38,6 +38,7 @@ import {
   type MediaClassificationWriteRequest,
 } from "../services/mediaClassificationService"
 import { mediaAdmin } from "../services/mediaAdminService"
+import { hasToken } from "../utils/token"
 
 /* ═══════════════════════════ Types ═══════════════════════════ */
 
@@ -246,14 +247,6 @@ function writeJSON(key: string, value: unknown) {
     localStorage.setItem(key, JSON.stringify(value))
   } catch {
     /* quota */
-  }
-}
-
-const hasToken = () => {
-  try {
-    return !!localStorage.getItem("token")
-  } catch {
-    return false
   }
 }
 

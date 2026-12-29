@@ -31,13 +31,13 @@ import {
   facet,
   formatDate,
   formatPrice,
-  hasToken,
   isForSale,
   langLabel,
   metaRatio,
   readParam,
   type Info,
 } from "../utils/catalogMedia"
+import { hasToken } from "../utils/token"
 
 /* ═══════════════════════════ Constantes ═══════════════════════════ */
 const PAGE_SIZE = 24
