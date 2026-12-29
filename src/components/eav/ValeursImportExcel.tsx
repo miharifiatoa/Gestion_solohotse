@@ -324,7 +324,7 @@ export default function ValeursImportExcel({ activite, onImported, onClose }: Pr
       /* Valeurs déjà en base : évite de recréer un doublon. */
       const existing = new Set(
         data.valeurs
-          .filter((v) => rowId(v.attribut, "idAttribut") !== NaN)
+          .filter((v) => !Number.isNaN(rowId(v.attribut, "idAttribut")))
           .map((v) => {
             const a = rowId(v.attribut, "idAttribut")
             const b = v.beneficiaire ? rowId(v.beneficiaire, "idBeneficiaire") : -1
@@ -432,7 +432,7 @@ export default function ValeursImportExcel({ activite, onImported, onClose }: Pr
             className="hidden"
             onChange={pickFile}
           />
-          <Icon name="file" size={32} style={{ color: "var(--primary)" }} />
+          <Icon name="file" size={32} />
           <p className="text-sm">
             Déposez un fichier Excel (.xlsx) ici, ou{" "}
             <button
