@@ -124,6 +124,7 @@ export function useMonEspaceData(
       setLoading(false)
       return
     }
+    const userId = user.id
 
     let cancelled = false
     setLoading(true)
@@ -149,7 +150,7 @@ export function useMonEspaceData(
           groupements,
           beneficiaires,
         ] = await Promise.all([
-          acteurAccesService.perimetreBrut(user.id),
+          acteurAccesService.perimetreBrut(userId),
           fetchAll("programmes"),
           fetchAll("activites"),
           fetchAll("attributs"),
@@ -204,6 +205,7 @@ export function useMonEspaceData(
         attributs: [],
         valeurs: [],
         localisations: [],
+        niveaux: [],
         groupements: [],
         beneficiaires: [],
         loading,

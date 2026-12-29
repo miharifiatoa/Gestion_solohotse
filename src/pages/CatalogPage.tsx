@@ -14,7 +14,7 @@ import Lightbox from "../components/Lightbox"
 import { mediaApi, type Media } from "../services/referenceService"
 import { resolveMediaSrc } from "../services/mediaService"
 import { panierApi } from "../services/commerceService"
-import { fmtAmount, webPrice } from "../hooks/Usestorefront"
+import { fmtAmount, webPrice } from "../hooks/useStorefront"
 import {
   mediaSerieService,
   type MediaSerieDto,

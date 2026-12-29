@@ -18,7 +18,7 @@ import {
   toPhoto,
   useCartActions,
   useLicences,
-} from "../hooks/Usestorefront"
+} from "../hooks/useStorefront"
 import { fmtMoney } from "../services/deviseService"
 import { fmtDate } from "../utils/formatters"
 
