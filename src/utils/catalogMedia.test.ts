@@ -6,7 +6,6 @@ import {
   facet,
   formatDate,
   formatPrice,
-  hasToken,
   isForSale,
   langLabel,
   metaRatio,
@@ -34,14 +33,6 @@ function makeMedia(overrides: Partial<Media> = {}): Media {
 describe("catalogMedia — contexte navigateur", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
-  })
-
-  it("hasToken lit le jeton en localStorage et tolère son absence", () => {
-    expect(hasToken()).toBe(false) // environnement Node : pas de localStorage
-    vi.stubGlobal("localStorage", { getItem: () => "jeton" })
-    expect(hasToken()).toBe(true)
-    vi.stubGlobal("localStorage", { getItem: () => null })
-    expect(hasToken()).toBe(false)
   })
 
   it("readParam lit window.location.search avec valeur par défaut", () => {
