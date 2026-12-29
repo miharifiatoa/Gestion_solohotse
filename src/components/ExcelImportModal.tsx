@@ -1,10 +1,9 @@
 import { useMemo, useState, type ReactNode } from "react"
-import { ATTRIBUT_TYPES, display, rowId } from "../config/resources"
+import { ATTRIBUT_TYPES, rowId } from "../config/resources"
 import { ID_KEY, type EntityKey } from "../config/entities"
 import { useEntityStore } from "../context/EntityStore"
 import { endpoints, type Row } from "../services/referenceService"
 import { searchRows } from "../services/searchService"
-import { getErrorMessage } from "../services/api"
 import { pick } from "../utils/data"
 import {
   groupIdsOf,
@@ -14,7 +13,6 @@ import {
   levelsOf,
 } from "../utils/relations"
 import type {
-  ExcelRow,
   ExcelSheet,
   ExcelWorkbook,
 } from "../services/excelService"
@@ -46,6 +44,37 @@ import {
   statOf,
   type Kind,
 } from "../utils/cleaning"
+import {
+  ALL,
+  EMPTY_CTX,
+  NAME_KEY,
+  SHEET_COL,
+  SHEET_CONST,
+  blank,
+  cellVal,
+  clean,
+  countRows,
+  extract,
+  headersOf,
+  miss,
+  msg,
+  norm,
+  pool,
+  resolveInline,
+  rowsOf,
+  sampleOf,
+  selSheets,
+  shorten,
+  stripCode,
+  toOpts,
+  type Ctx,
+  type FieldSpec,
+  type InlineName,
+  type Mode,
+  type Opt,
+  type SRow,
+  type Src,
+} from "../utils/excelImport"
 
 type Store = ReturnType<typeof useEntityStore>
 
@@ -67,38 +96,13 @@ const thStyle = {
 // ==================== TYPES & CONFIG ====================
 
 type TargetKey = "programmes" | "localisations" | "groupements" | "activites" | "beneficiaires"
-type Mode = "first" | "last" | "head" | "tail"
 type CreatableKey = "programmes" | "localisations" | "groupements"
 
-interface Src {
-  col: string
-  sep: string
-  mode: Mode
-  n: number
-}
-interface FieldSpec {
-  key: string
-  label: string
-  required?: boolean
-  ref?: EntityKey
-  multi?: boolean
-  parent?: boolean
-  noCtx?: boolean
-  create?: { parentVia?: string }
-  syn?: string[]
-}
 interface TargetSpec {
   key: TargetKey
   label: string
   icon: string
   fields: FieldSpec[]
-}
-interface Ctx {
-  programme: string
-  activite: string
-  localisation: string
-  groupement: string
-  attrs: number[]
 }
 interface Log {
   label: string
@@ -107,21 +111,11 @@ interface Log {
   skipped?: number
   errors: string[]
 }
-interface Opt {
-  id: number
-  label: string
-}
-
 export type GoalTarget = "beneficiaires" | "valeurs" | "mixte"
 
 export interface ImportGoal {
   target: GoalTarget
   rootProgramme?: string
-}
-
-export interface InlineName {
-  source: "sheet" | "column" | "manual"
-  ref: string
 }
 
 export interface BenefConfig {
@@ -180,13 +174,6 @@ export interface ImportPlan {
   sheets: SheetConfig[]
 }
 
-const NAME_KEY: Partial<Record<EntityKey, string>> = {
-  niveaux: "nomNiveau",
-  localisations: "nomLocalisation",
-  groupements: "nomGroupement",
-  programmes: "nomProgramme",
-  activites: "nomActivite",
-}
 const REF_KEYS: EntityKey[] = [
   "niveaux",
   "localisations",
@@ -384,151 +371,6 @@ const TARGETS: TargetSpec[] = [
     ],
   },
 ]
-
-const EMPTY_CTX: Ctx = {
-  programme: "",
-  activite: "",
-  localisation: "",
-  groupement: "",
-  attrs: [],
-}
-
-// ==================== FEUILLES : VARIABLES & SÉLECTION ====================
-
-const ALL = -1
-const SHEET_COL = "@sheet"
-const SHEET_CONST = "@sheet:"
-
-interface SRow extends ExcelRow {
-  sheetName: string
-}
-
-const selSheets = (wb: ExcelWorkbook, sel: number): ExcelSheet[] =>
-  (sel === ALL ? wb.sheets : [wb.sheets[sel]]).filter(Boolean)
-const headersOf = (wb: ExcelWorkbook, sel: number): string[] => {
-  const seen = new Set<string>()
-  const out: string[] = []
-  selSheets(wb, sel).forEach((s) =>
-    s.headers.forEach((h) => {
-      if (!seen.has(h)) {
-        seen.add(h)
-        out.push(h)
-      }
-    }),
-  )
-  return out
-}
-const rowsOf = (wb: ExcelWorkbook, sel: number): SRow[] =>
-  selSheets(wb, sel).flatMap((s) =>
-    s.rows.map((r) => ({ ...r, sheetName: s.name })),
-  )
-const countRows = (wb: ExcelWorkbook, sel: number) =>
-  selSheets(wb, sel).reduce((a, s) => a + s.rowCount, 0)
-const sheetLabel = (wb: ExcelWorkbook, sel: number) =>
-  sel === ALL
-    ? "toutes les feuilles"
-    : `feuille « ${wb.sheets[sel]?.name ?? "?"} »`
-
-function cellVal(r: SRow, col: string): string {
-  if (!col) return ""
-  if (col === SHEET_COL) return r.sheetName
-  if (col.startsWith(SHEET_CONST)) return col.slice(SHEET_CONST.length)
-  return (r.data[col]?.formatted ?? "").trim()
-}
-function sampleOf(sheets: ExcelSheet[], col: string): string {
-  if (!col) return ""
-  if (col === SHEET_COL) return sheets[0]?.name ?? ""
-  if (col.startsWith(SHEET_CONST)) return col.slice(SHEET_CONST.length)
-  for (const s of sheets) {
-    const r = s.rows.find((x) => x.data[col]?.formatted)
-    if (r) return r.data[col].formatted
-  }
-  return ""
-}
-const whereTxt = (r: SRow, multi: boolean) =>
-  multi
-    ? `Feuille « ${r.sheetName} », ligne ${r.rowIndex + 2}`
-    : `Ligne ${r.rowIndex + 2}`
-
-// ==================== UTILITAIRES ====================
-
-const norm = (s: unknown) =>
-  String(s ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim()
-const clean = (o: Row): Row =>
-  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v != null))
-const splitMulti = (s: string) =>
-  s.split(/[,;|/]/)
-    .map((x) => x.trim())
-    .filter(Boolean)
-const msg = (e: any) =>
-  e?.response ? getErrorMessage(e) : (e?.message ?? String(e))
-const miss = (m: string) => Object.assign(new Error(m), { miss: true })
-
-const blank = (col = ""): Src => ({ col, sep: "", mode: "last", n: 1 })
-
-function extract(raw: string, s: Src): string {
-  if (!s.sep || !raw) return raw
-  const parts = raw.split(s.sep).map((x) => x.trim())
-  const n = Math.max(1, Math.floor(s.n) || 1)
-  switch (s.mode) {
-    case "first":
-      return parts[n - 1] ?? ""
-    case "last":
-      return parts[parts.length - n] ?? ""
-    case "head":
-      return parts.length > n
-        ? parts.slice(0, parts.length - n).join(s.sep)
-        : ""
-    case "tail":
-      return parts.length > n ? parts.slice(n).join(s.sep) : ""
-  }
-}
-
-const shorten = (s: string, max = 40): string => {
-  if (!s || s.length <= max) return s
-  const keep = Math.max(4, Math.floor((max - 1) / 2))
-  return `${s.slice(0, keep)}…${s.slice(-keep)}`
-}
-
-const stripCode = (s: string) => s.replace(/[\s\-_/]+\d+$/, "").trim()
-
-const toOpts = (k: EntityKey, rows: Row[]): Opt[] =>
-  rows
-    .map((r) => ({
-      id: rowId(r, ID_KEY[k]),
-      label: String(pick(r, NAME_KEY[k]!) ?? display(r) ?? ""),
-    }))
-    .filter((o) => o.label && !Number.isNaN(o.id))
-    .sort((a, b) => a.label.localeCompare(b.label))
-
-async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
-  let i = 0
-  await Promise.all(
-    Array.from({ length: Math.min(n, items.length) }, async () => {
-      while (i < items.length) await fn(items[i++])
-    }),
-  )
-}
-
-function resolveInline(spec: InlineName, r: SRow | null): string {
-  if (!spec.ref) return ""
-  if (spec.source === "manual") return spec.ref.trim()
-  if (!r) {
-    if (spec.ref === SHEET_COL) return ""
-    if (spec.ref.startsWith(SHEET_CONST))
-      return spec.ref.slice(SHEET_CONST.length)
-    return spec.ref
-  }
-  if (spec.ref === SHEET_COL) return r.sheetName
-  if (spec.ref.startsWith(SHEET_CONST))
-    return spec.ref.slice(SHEET_CONST.length)
-  return (r.data[spec.ref]?.formatted ?? "").trim()
-}
 
 // ==================== MOTEUR D'IMPORT BATCH ====================
 
