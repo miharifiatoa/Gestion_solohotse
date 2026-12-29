@@ -37,8 +37,7 @@ import { useBulkAction } from "../hooks/useBulkAction"
 import { usePretsMedias } from "../hooks/usePretsMedias"
 
 import { mediaClassificationService } from "../services/mediaClassificationService"
-import { resolveMediaSrc } from "../services/mediaService"
-import { fixLocalHost } from "../utils/mediaHelpers"
+import { useMediaImage } from "../hooks/useMediaImage"
 
 import {
   Icon,
@@ -1965,43 +1964,6 @@ export function TaxonsTab() {
       )}
     </div>
   )
-}
-
-/* ═══════════ Image de fond d'un média (cache + chargement différé) ═══════════ */
-
-const imgCache = new Map<number, string | null>()
-
-export function useMediaImage(idMedia: number, enabled: boolean) {
-  const [url, setUrl] = useState<string | null>(imgCache.get(idMedia) ?? null)
-
-  useEffect(() => {
-    if (!enabled || imgCache.has(idMedia)) {
-      if (imgCache.has(idMedia)) setUrl(imgCache.get(idMedia) ?? null)
-      return
-    }
-    let cancelled = false
-    ;(async () => {
-      let found: string | null = null
-      for (const variant of ["MINIATURE", "WEB"] as const) {
-        try {
-          const u = await resolveMediaSrc(idMedia, variant)
-          if (u) {
-            found = fixLocalHost(u)
-            break
-          }
-        } catch {
-          /* variante suivante */
-        }
-      }
-      imgCache.set(idMedia, found)
-      if (!cancelled) setUrl(found)
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [idMedia, enabled])
-
-  return url
 }
 
 /* ═══════════ Carte média avec l'image en arrière-plan ═══════════ */
