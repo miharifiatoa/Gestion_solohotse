@@ -2470,7 +2470,7 @@ function SheetCard({
           onChange={(e) => onPatch({ enabled: e.target.checked })}
           title="Inclure cette feuille dans l'import"
         />
-        <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />
+        <Icon name={open ? "chevD" : "chevR"} size={14} />
         <Icon name="file" size={14} />
         <span className="text-xs font-semibold truncate">{cfg.sheetName}</span>
         <span className="text-[10px]" style={muted}>
