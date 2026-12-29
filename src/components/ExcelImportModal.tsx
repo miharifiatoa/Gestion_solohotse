@@ -67,7 +67,6 @@ const thStyle = {
 // ==================== TYPES & CONFIG ====================
 
 type TargetKey = "programmes" | "localisations" | "groupements" | "activites" | "beneficiaires"
-type CtxKey = "programme" | "activite" | "localisation" | "groupement"
 type Mode = "first" | "last" | "head" | "tail"
 type CreatableKey = "programmes" | "localisations" | "groupements"
 
@@ -187,12 +186,6 @@ const NAME_KEY: Partial<Record<EntityKey, string>> = {
   groupements: "nomGroupement",
   programmes: "nomProgramme",
   activites: "nomActivite",
-}
-const CTX_OF: Partial<Record<EntityKey, CtxKey>> = {
-  programmes: "programme",
-  activites: "activite",
-  localisations: "localisation",
-  groupements: "groupement",
 }
 const REF_KEYS: EntityKey[] = [
   "niveaux",
@@ -504,10 +497,6 @@ const shorten = (s: string, max = 40): string => {
 
 const stripCode = (s: string) => s.replace(/[\s\-_/]+\d+$/, "").trim()
 
-const ctxId = (ctx: Ctx, ref?: EntityKey) => {
-  const k = ref && CTX_OF[ref]
-  return k ? ctx[k] : ""
-}
 const toOpts = (k: EntityKey, rows: Row[]): Opt[] =>
   rows
     .map((r) => ({
@@ -523,18 +512,6 @@ async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
     Array.from({ length: Math.min(n, items.length) }, async () => {
       while (i < items.length) await fn(items[i++])
     }),
-  )
-}
-
-function guess(headers: string[], f: FieldSpec): string {
-  const cands = [f.label, f.key.split(".").pop() ?? "", ...(f.syn ?? [])]
-    .map(norm)
-    .filter((c) => c.length >= 2)
-  const hs = headers.map((h) => [h, norm(h)] as const)
-  return (
-    hs.find(([, n]) => cands.includes(n))?.[0] ??
-    hs.find(([, n]) => cands.some((c) => n.includes(c)))?.[0] ??
-    ""
   )
 }
 
