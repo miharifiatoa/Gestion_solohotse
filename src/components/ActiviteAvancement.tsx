@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react"
-import { rowId, listOf, display, fmtDate } from "../config/resources"
+import { rowId, listOf, display } from "../config/resources"
 import { pick } from "../utils/data"
 import { endpoints, type Row } from "../services/referenceService"
 import { getErrorMessage } from "../services/api"
@@ -590,17 +590,17 @@ export default function ActiviteAvancement({ activite, onOpen }: Props) {
                   </td>
                   <td className="p-1.5 text-center">
                     {b.status === "complete" && (
-                      <Pill tone="success" size="sm">
+                      <Pill tone="success">
                         Complet
                       </Pill>
                     )}
                     {b.status === "partial" && (
-                      <Pill tone="warning" size="sm">
+                      <Pill tone="warning">
                         Partiel
                       </Pill>
                     )}
                     {b.status === "empty" && (
-                      <Pill tone="danger" size="sm">
+                      <Pill tone="danger">
                         Vide
                       </Pill>
                     )}
