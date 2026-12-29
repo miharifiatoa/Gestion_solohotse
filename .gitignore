@@ -3,6 +3,7 @@ dist/
 build/
 .cache/
 .env*
+!.env.example
 .vite/
 vite.config.*.timestamp-*
 *.tsbuildinfo
@@ -18,3 +19,16 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+# Données locales / volumineux : jamais versionnés (cf. PURGE.md).
+# Seuls les deux logos référencés par le code restent suivis.
+/data/*
+!/data/pict/
+data/pict/*
+!/data/pict/logo.png
+!/data/pict/solohotse_no_bg_clean.png
+*.deb
+/index.html.1
+
+# Données personnelles du script d'import (lot 1, tâche A)
+/import-codes.local.csv

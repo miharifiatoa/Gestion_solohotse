@@ -1,0 +1,89 @@
+# PURGE.md — Réécriture d'historique pour retirer les données sensibles
+
+> **Statut : procédure rédigée, NON exécutée.** Aucune réécriture d'historique, aucun force-push n'a eu lieu pendant le lot 1. Toute exécution requiert l'accord explicite du propriétaire du dépôt et une coordination avec toutes les personnes ayant cloné le dépôt.
+>
+> Contexte : l'audit `AUDIT.md` (constat C-01) et le lot 1 ont retiré du *suivi courant* les éléments ci-dessous (`git rm --cached`, fichiers conservés sur le disque du propriétaire), mais ils **restent présents dans l'historique Git** (commit `efb0ad3` et suivants) tant que le nettoyage ci-dessous n'est pas exécuté.
+
+## 1. Éléments à purger de l'historique
+
+| Emplacement | Nature | Action historique |
+|---|---|---|
+| `data/media/` (état interne d'un serveur de stockage d'objets) | Métadonnées internes dont des marqueurs d'identifiants d'accès — à traiter comme des secrets | Purge complète + **rotation** des identifiants concernés |
+| `data/minio.license` | Licence au format jeton signé | Purge + révocation/renouvellement auprès de l'éditeur |
+| `data/pict/` (hors les 2 logos conservés), `data/css/` | Photos et polices volumineuses sans usage par le code | Purge ; à héberger ensuite hors Git (stockage objet) si besoin métier |
+| `data/pict/fiche technique solohotse sept 26.docx` et documents internes | Documents internes | Purge |
+| `aistor_20260919170525.0.0_amd64.deb` (81 Mo) | Binaire d'installation | Purge |
+| `index.html.1` | Sauvegarde d'une page web tierce | Purge |
+| Ancienne liste codée en dur dans `import-Anjabotretreke.sh` (notifications de bénéficiaires avec identifiants nationaux) | **Données personnelles** | Purge ; le script lit désormais un fichier externe ignoré par Git (`import-codes.local.csv`) |
+
+> Règle pendant toute la procédure : ne jamais afficher une valeur de secret ni une donnée personnelle dans les commandes, logs ou messages. Vérifier l'absence par **comptages** (nombre d'occurrences), pas par extraction de contenu.
+
+## 2. Risques identifiés
+
+1. **Divergence des clones** : après réécriture + force-push, tous les clones existants deviennent incompatibles (re-clonage complet obligatoire). Les travaux non poussés sur d'autres postes seront perdus s'ils ne sont pas sauvegardés avant.
+2. **Données déjà diffusées** : le dépôt a été publié sur GitHub ; d'éventuelles copies externes (forks, clones, caches) ne sont pas effaçables par la seule réécriture. GitHub peut purger ses caches et références pendantes sur demande au support, mais cela ne garantit pas l'éradication totale.
+3. **Intégrité des références** : la branche de session a été fusionnée dans `main` (PR #1, commit de fusion `0166deb`) ; la réécriture réécrira aussi ces commits et invalidera les liens PR/mentions utilisant les anciens SHA.
+4. **Taille** : le pack actuel (~582 Mio) doit chuter drastiquement ; prévoir l'espace disque pour la copie neuve et les sauvegardes.
+5. **Disponibilité** : pendant la fenêtre de purge, geler les pushes (annoncer la plage horaire aux contributeurs) pour éviter des commits orphelins à réinjecter.
+6. **Aspects juridiques** : la présence passée de données personnelles dans un dépôt public peut déclencher des obligations d'information ; cette procédure ne remplace pas un avis juridique.
+
+## 3. Coordination requise (avant exécution)
+
+- [ ] Accord explicite du propriétaire sur la fenêtre et le force-push.
+- [ ] Inventaire des contributeurs/clones à prévenir (« ne plus pousser, re-cloner après purge »).
+- [ ] Sauvegarde complète du dépôt actuel (miroir Git + les fichiers locaux non suivis conservés sur disque, hors Git).
+- [ ] Rotation préparée : nouveaux identifiants du serveur de stockage, nouvelle licence, le cas échéant mots de passe applicatifs liés.
+- [ ] Fichier externe `import-codes.local.csv` recréé hors dépôt à partir de la source légitime des codes (ne pas recopier depuis l'ancien historique Git).
+- [ ] Décision sur l'hébergement durable des photos/librairies retirées (stockage objet, Git LFS réellement activé ou dépôt de données séparé).
+
+## 4. Procédure (à exécuter seulement après le §3)
+
+Prérequis : `git filter-repo` installé, dépôt cloné en miroir neuf, aucune copie de travail ouverte.
+
+```bash
+# 1) Cloner un miroir complet (pas un clone shallow)
+git clone --mirror <url-du-depot> purge-work.git && cd purge-work.git
+
+# 2) Purger les chemins volumineux / sensibles de tout l'historique
+git filter-repo --path data/media --path data/minio.license \
+  --path data/css --path aistor_20260919170525.0.0_amd64.deb \
+  --path index.html.1 --invert-paths --force
+
+# 3) Purger les photos non conservées (garder les 2 logos référencés,
+#    listés dans .gitignore via leurs exceptions)
+git filter-repo --path data/pict/agri --path data/pict/niebe --path data/pict/ose \
+  --invert-paths --force
+#    ... puis, pour chaque fichier restant de data/pict hors logos,
+#    ajouter son chemin exact à --path et relancer en adaptant la commande.
+
+# 4) Retirer l'ancienne liste du script d'import de l'historique :
+#    la version antérieure au lot 1 la contient ; la réécriture des blobs
+#    concernés se fait par remplacement de contenu — préparer un fichier
+#    de remplacements HORS dépôt et ne jamais l'afficher :
+git filter-repo --replace-text <fichier-de-remplacements-hors-depot> --force
+
+# 5) Expirer les reflogs et compacter
+git reflog expire --expire=now --all && git gc --prune=now --aggressive
+
+# 6) Vérifications par comptages uniquement (aucune valeur affichée)
+git rev-list --objects --all | grep -c "data/media"   # attendu : 0
+git rev-list --objects --all | grep -c "\.deb"        # attendu : 0
+#    (rechercher l'ancien contenu du script uniquement par comptage
+#     d'occurrences dans les blobs — procédure validée avec le propriétaire)
+
+# 7) Publication (force-push explicite, après accord)
+git push --force --mirror origin
+```
+
+## 5. Après la purge
+
+1. Demander au support GitHub la purge des caches/références pendantes liées aux anciens commits.
+2. Faire re-cloner l'ensemble des contributeurs ; interdire la réutilisation des anciens clones pour pousser.
+3. Appliquer les rotations d'identifiants et revérifier les accès du serveur de stockage et de l'application.
+4. Vérifier la taille du nouveau dépôt et l'absence des chemins purgés (`git ls-files`, `git count-objects -vH`).
+5. Conserver la sauvegarde §3 hors ligne le temps d'une validation complète, puis la détruire selon la politique de conservation applicable.
+6. Reprendre le cours normal : `.gitignore` du lot 1 empêche toute réintroduction des chemins purgés (les deux logos conservés restent les seules exceptions).
+
+## 6. Alternative minimale (si la réécriture complète est refusée)
+
+Si le propriétaire refuse la réécriture : les fichiers ne sont plus suivis et le dépôt redevient léger pour les nouveaux clones **sur la base des nouveaux commits**, mais l'historique `efb0ad3` continuera de contenir les photos, le binaire de 81 Mo, les métadonnées internes et la liste de données personnelles. Cette alternative **ne** supprime pas le risque C-01 ; elle doit être assumée explicitement et documentée.

@@ -357,15 +357,11 @@ export default function UsersTab({
                     Permissions
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {r.permissions.map(
-                      (
-                        p: boolean | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | Promise<string | number | bigint | boolean | ReactPortal | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | Key | null | undefined,
-                      ) => (
-                        <Pill key={p} tone="primary">
-                          {p}
-                        </Pill>
-                      ),
-                    )}
+                    {r.permissions.map((p) => (
+                      <Pill key={p} tone="primary">
+                        {p}
+                      </Pill>
+                    ))}
                   </div>
                 </div>
               ) : null}
@@ -392,7 +388,7 @@ export default function UsersTab({
             </>
           }
           confirmLabel={toggling.actif ? "Désactiver" : "Activer"}
-          danger={toggling.actif}
+          danger={toggling.actif ?? undefined}
           busy={busy}
           onConfirm={confirmToggle}
           onClose={() => setToggling(null)}

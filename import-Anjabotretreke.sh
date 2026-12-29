@@ -29,35 +29,24 @@ else
   AUTH_HEADER="-H Authorization: Bearer $TOKEN"
 fi
 
-CODES=(
-"ANJABOTRETREKE.Alatsoa.F.21.507131003914"
-"ANJABOTRETREKE.Alisoa.M.26.50713100395"
-"ANJABOTRETREKE.Bezafe.F.41.507132003088"
-"ANJABOTRETREKE.Borosa.M.61.717461006193"
-"ANJABOTRETREKE.Dimasy.F.22.507132006723"
-"ANJABOTRETREKE.Finidy.F.41.507132003964"
-"ANJABOTRETREKE.Julia-Jombotsoa.F.20.50701202848"
-"ANJABOTRETREKE.Kalikily.F.38.507052005182"
-"ANJABOTRETREKE.Kazivelo.F.31.50701201899"
-"ANJABOTRETREKE.Kovae.F.25.507132002849"
-"ANJABOTRETREKE.Lahitsely.M.42.111031013505"
-"ANJABOTRETREKE.Longondrazae.F.36.50713200309"
-"ANJABOTRETREKE.Mahasitra-Mampifale.M.28.50701101998"
-"ANJABOTRETREKE.Manantsoa.M.42.507131001093"
-"ANJABOTRETREKE.Marie.F.52.507052005865"
-"ANJABOTRETREKE.Natovoe.F.24.507132004531"
-"ANJABOTRETREKE.Refizoe.M.51.507131000309"
-"ANJABOTRETREKE.Remonja.M.30.50713100256"
-"ANJABOTRETREKE.Rositiny.F.45.512012010038"
-"ANJABOTRETREKE.Sambeve.M.57.507011006683"
-"ANJABOTRETREKE.Sorontsoa.M.47.50105101426"
-"ANJABOTRETREKE.Temasoa.F.21.507132006728"
-"ANJABOTRETREKE.Toerantsoa.M.21.507131006714"
-"ANJABOTRETREKE.Tongisoa.M.41.507131000801"
-"ANJABOTRETREKE.Tovomeie.F.27.507132006514"
-"ANJABOTRETREKE.Voatsatsy.F.61.507132002407"
-"ANJABOTRETREKE.Zafeto.M.46.507131001097"
-)
+# Les codes vivent dans un fichier externe ignoré par Git (données personnelles).
+# Format attendu : un code par ligne "LIEU.Nom.Sexe.Age.Numero" ;
+# les lignes vides et les commentaires (#) sont ignorés.
+IMPORT_CODES_FILE="${IMPORT_CODES_FILE:-./import-codes.local.csv}"
+if [ ! -f "$IMPORT_CODES_FILE" ]; then
+  echo "Fichier de codes introuvable : $IMPORT_CODES_FILE"
+  echo "Créez-le (format : LIEU.Nom.Sexe.Age.Numero, un par ligne) puis relancez."
+  exit 1
+fi
+CODES=()
+while IFS= read -r code_line || [ -n "$code_line" ]; do
+  code_line="${code_line%$'\r'}"
+  code_line="${code_line#"${code_line%%[![:space:]]*}"}"
+  code_line="${code_line%"${code_line##*[![:space:]]}"}"
+  [ -z "$code_line" ] && continue
+  case "$code_line" in \#*) continue ;; esac
+  CODES+=("$code_line")
+done < "$IMPORT_CODES_FILE"
 
 # Fonction pour créer / récupérer personne de façon robuste
 get_or_create_personne() {

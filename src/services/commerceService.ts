@@ -113,6 +113,8 @@ export const tarifApi = {
     data(api.put<Row>(`/api/media/${idMedia}/tarif`, req)),
   historique: (idMedia: number) =>
     data(api.get<Row[]>(`/api/media/${idMedia}/tarif/historique`)),
+  retablirTarif: (idMedia: number) =>
+    api.delete(`/api/media/${idMedia}/tarif`).then(() => undefined),
   grille: () => data(api.get<TarifBase[]>("/api/tarifs-base")),
   fixerBase: (type: string, req: Pick<TarifReq, "prixBase" | "devise">) =>
     data(

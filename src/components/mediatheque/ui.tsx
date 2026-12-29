@@ -249,6 +249,22 @@ const PATHS: Record<IconName, ReactNode> = {
   ),
   chevR: <polyline points="9 18 15 12 9 6" />,
   chevL: <polyline points="15 18 9 12 15 6" />,
+  chevD: <polyline points="6 9 12 15 18 9" />,
+  grid: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="14" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+    </>
+  ),
+  layers: (
+    <>
+      <polygon points="12 2 2 7 12 12 22 7 12 2" />
+      <polyline points="2 17 12 22 22 17" />
+      <polyline points="2 12 12 17 22 12" />
+    </>
+  ),
 }
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {

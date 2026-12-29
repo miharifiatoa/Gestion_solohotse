@@ -140,7 +140,7 @@ export default function ActeursProjetPage() {
             (x) => /^(nom|libelle|designation)/i.test(x) && typeof r[x] === "string",
           )
         : undefined
-      return k ? String(r[k]) : `#${id}`
+      return k && r ? String(r[k]) : `#${id}`
     }
     if (tab === "matrice-programme")
       return rowsProgrammes.map((r) => ({

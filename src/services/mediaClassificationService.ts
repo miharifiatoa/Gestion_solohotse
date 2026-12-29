@@ -21,6 +21,20 @@ export interface MediaClassificationWriteRequest {
   motsCles?: string[]
 }
 
+/**
+ * Corps accepté par l'upsert : la forme d'écriture, plus les champs de
+ * lecture (idMedia/libellés) que certains appelants historiques envoient
+ * encore dans le payload — acceptés tels quels, sans changement runtime.
+ */
+export type MediaClassificationUpsertPayload =
+  MediaClassificationWriteRequest &
+    Partial<
+      Pick<
+        MediaClassificationDto,
+        "idMedia" | "categorieLibelle" | "natureLibelle"
+      >
+    >
+
 /* ═══════════════════════════ API ═══════════════════════════ */
 
 export const mediaClassificationService = {
@@ -60,7 +74,7 @@ export const mediaClassificationService = {
 
   upsert: async (
     idMedia: number,
-    payload: MediaClassificationDto,
+    payload: MediaClassificationUpsertPayload,
   ): Promise<MediaClassificationDto> => {
     const { data } = await api.put(
       `/api/media/${idMedia}/classification`,
