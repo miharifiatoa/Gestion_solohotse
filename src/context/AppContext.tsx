@@ -845,6 +845,7 @@ export function useAppState(
       passerCommande,
       confirmerPaiement,
       user,
+      setUser,
       hasPermission,
       notifications,
       notificationsLoading,
