@@ -30,7 +30,7 @@ import {
 } from "../services/mediaTaxonService"
 import { mediaApi, type Media } from "../services/referenceService"
 import { mediaAdmin, type MediaTarifDto } from "../services/mediaAdminService"
-import { webPrice } from "../hooks/Usestorefront"
+import { webPrice } from "../hooks/useStorefront"
 import { useLicences } from "../hooks/useLicences"
 import { useApiError } from "../hooks/useApiError"
 import { useBulkAction } from "../hooks/useBulkAction"

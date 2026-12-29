@@ -46,7 +46,7 @@ const benefLabel = (b: Row) =>
   )
 
 /** Libellé de l'entité d'une étape. */
-function stepTitle(s: Omit<Step, "index" | "total">): string {
+function stepTitle(s: Omit<Step, "index" | "total" | "title">): string {
   if (s.kind === "activite") return String(pick(s.entity, "nomActivite") ?? display(s.entity))
   if (s.kind === "zone") return String(pick(s.entity, "nomLocalisation") ?? display(s.entity))
   if (s.kind === "groupement") return String(pick(s.entity, "nomGroupement") ?? display(s.entity))
