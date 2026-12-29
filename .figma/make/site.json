@@ -1,0 +1,10 @@
+{
+  "description": "Facilitates buying and selling of photos with user accounts, searchable catalogs, secure payments, and social reviews for photographers and clients.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
