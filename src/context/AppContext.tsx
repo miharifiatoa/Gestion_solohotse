@@ -16,10 +16,7 @@ import {
   type PanierLigneDto,
   type CommandeDto,
 } from "../services/commerceService"
-import {
-  notificationService,
-  type NotificationDto,
-} from "../services/notificationService"
+import type { NotificationDto } from "../services/notificationService"
 import {
   mediaTaxonService,
   type MediaTaxonDto,
@@ -39,6 +36,7 @@ import {
 } from "../services/mediaClassificationService"
 import { mediaAdmin } from "../services/mediaAdminService"
 import { hasToken } from "../utils/token"
+import { useNotificationsState } from "./useNotificationsState"
 
 /* ═══════════════════════════ Types ═══════════════════════════ */
 
@@ -430,9 +428,15 @@ export function useAppState(
   )
   const [magazineOrders, setMagazineOrders] = useState<MagazineIssue[]>([])
 
-  const [notifications, setNotifications] = useState<NotificationDto[]>([])
-  const [notificationsLoading, setNotificationsLoading] = useState(false)
-  const [unreadCount, setUnreadCount] = useState(0)
+  const {
+    notifications,
+    notificationsLoading,
+    unreadCount,
+    refreshNotifications,
+    marquerNotificationLue,
+    marquerToutesNotificationsLues,
+    resetNotifications,
+  } = useNotificationsState(user)
 
   const [categories, setCategories] = useState<MediaTaxonDto[]>([])
   const [natures, setNatures] = useState<MediaTaxonDto[]>([])
@@ -643,43 +647,6 @@ export function useAppState(
     [],
   )
 
-  /* ═══════════════════════════ Notifications ═══════════════════════════ */
-
-  const refreshNotifications = useCallback(async (page = 0, size = 20) => {
-    if (!hasToken()) {
-      setNotifications([])
-      setUnreadCount(0)
-      return
-    }
-    setNotificationsLoading(true)
-    try {
-      const [inbox, count] = await Promise.all([
-        notificationService.inbox(page, size),
-        notificationService.countNonLues(),
-      ])
-      setNotifications(inbox.content ?? [])
-      setUnreadCount(count)
-    } catch (e) {
-      console.warn("Notifications indisponibles :", getErrorMessage(e))
-    } finally {
-      setNotificationsLoading(false)
-    }
-  }, [])
-
-  const marquerNotificationLue = useCallback(async (id: number) => {
-    await notificationService.marquerLue(id)
-    setNotifications((prev) =>
-      prev.map((n) => (n.idNotification === id ? { ...n, lue: true } : n)),
-    )
-    setUnreadCount((c) => Math.max(0, c - 1))
-  }, [])
-
-  const marquerToutesNotificationsLues = useCallback(async () => {
-    await notificationService.marquerToutesLues()
-    setNotifications((prev) => prev.map((n) => ({ ...n, lue: true })))
-    setUnreadCount(0)
-  }, [])
-
   /* ═══════════════════════════ Taxons ═══════════════════════════ */
 
   const refreshTaxons = useCallback(async () => {
@@ -838,8 +805,7 @@ export function useAppState(
       )
       setCommandes((prev) => (prev.length ? [] : prev))
       setServerTotal(null)
-      setNotifications([])
-      setUnreadCount(0)
+      resetNotifications()
       return
     }
     const key = user.id ?? user.email
@@ -879,17 +845,6 @@ export function useAppState(
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, hasPermission])
-
-  useEffect(() => {
-    if (!user || !hasToken()) return
-    const id = setInterval(() => {
-      notificationService
-        .countNonLues()
-        .then(setUnreadCount)
-        .catch(() => {})
-    }, 60_000)
-    return () => clearInterval(id)
-  }, [user])
 
   /* ═══════════════════════════ Dérivés ═══════════════════════════ */
 
