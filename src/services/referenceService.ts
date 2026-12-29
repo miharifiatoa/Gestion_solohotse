@@ -218,6 +218,7 @@ export interface Media {
   /** nom affichable, résolu par jointure côté backend */
   nomAuteur?: string | null
   credit?: string | null
+  texteExtrait?: string | null
   estPublic: boolean
   contientPersonne: boolean
   contientMineur: boolean

@@ -1,5 +1,6 @@
 import axios from "axios"
 import api from "./api"
+import type { AccesWriteRequest } from "./acteurAccesService"
 
 export interface Profil {
   idActeur: number
@@ -65,6 +66,7 @@ export interface ActeurCreatePayload {
     telephone?: string | null
     cin?: string | null
   }
+  accesInitiaux?: AccesWriteRequest[]
 }
 
 const plain = axios.create({ baseURL: import.meta.env.VITE_API_URL })
