@@ -37,7 +37,6 @@ import {
 } from "./mediatheque/ui"
 import {
   EmptyState,
-  Pagination,
   Pill,
   SearchInput,
   card,
