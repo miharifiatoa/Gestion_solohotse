@@ -63,6 +63,15 @@ import { MediaCell } from "./admin/MediaCell"
 import { FormModal } from "./admin/FormModal"
 import { SelectionBar } from "./admin/SelectionBar"
 import { GroupedView } from "./admin/GroupedView"
+import {
+  ErrBox,
+  StatutBadge,
+  fieldGlass,
+  mono,
+  panelGlass,
+  rowBorder,
+  thGlass,
+} from "./admin/shared"
 
 import { fmtDate, fmtVal } from "../utils/formatters"
 import { NOTIF_TONE, SAISON_TONE, STATUT_MEDIA_TONE } from "../utils/toneMaps"
@@ -77,43 +86,6 @@ import { useAcces } from "../hooks/useAcces"
 /* ═══════════════════════════════════════════════════════════════════
    Styles locaux — transparence 60 % (glassmorphism)
    ═══════════════════════════════════════════════════════════════════ */
-
-const thGlass: CSSProperties = {
-  background: "color-mix(in srgb, var(--secondary) 60%, transparent)",
-  backdropFilter: "blur(8px)",
-  WebkitBackdropFilter: "blur(8px)",
-}
-
-const panelGlass: CSSProperties = {
-  background: "color-mix(in srgb, var(--secondary) 60%, transparent)",
-  backdropFilter: "blur(8px)",
-  WebkitBackdropFilter: "blur(8px)",
-  border: "1px solid color-mix(in srgb, var(--border) 60%, transparent)",
-}
-
-const fieldGlass: CSSProperties = {
-  ...inputStyle,
-  background: "color-mix(in srgb, var(--secondary) 60%, transparent)",
-  backdropFilter: "blur(6px)",
-  WebkitBackdropFilter: "blur(6px)",
-  border: "1px solid color-mix(in srgb, var(--border) 60%, transparent)",
-}
-
-const rowBorder = "1px solid color-mix(in srgb, var(--border) 60%, transparent)"
-
-const mono = { fontFamily: "var(--font-mono)" } as const
-
-function ErrBox({ msg }: { msg: string | null }) {
-  if (!msg) return null
-  return <ErrorBanner>{msg}</ErrorBanner>
-}
-
-function StatutBadge({ statut }: { statut: string }) {
-  const ok = statut === "PAYEE"
-  const bad = statut === "ANNULEE" || statut === "REMBOURSEE"
-  const tone: Tone = ok ? "success" : bad ? "danger" : "muted"
-  return <Pill tone={tone}>{statut}</Pill>
-}
 
 /* ═══════════════════════════════════════════════════════════════════
    TARIFS — Grille par type + licences
