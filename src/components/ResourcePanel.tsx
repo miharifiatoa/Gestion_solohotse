@@ -295,7 +295,7 @@ export default function ResourcePanel({
         <input
           ref={fileInputRef}
           type="file"
-          accept=".xlsx,.xls,.csv"
+          accept=".xlsx,.csv"
           onChange={handleExcelFile}
           className="hidden"
         />

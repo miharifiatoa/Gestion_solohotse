@@ -16,21 +16,16 @@ import {
   type PanierLigneDto,
   type CommandeDto,
 } from "../services/commerceService"
-import {
-  notificationService,
-  type NotificationDto,
-} from "../services/notificationService"
-import {
-  mediaTaxonService,
-  type MediaTaxonDto,
-  type MediaTaxonWriteRequest,
+import type { NotificationDto } from "../services/notificationService"
+import type {
+  MediaTaxonDto,
+  MediaTaxonWriteRequest,
 } from "../services/mediaTaxonService"
-import {
-  mediaSerieService,
-  type MediaSerieDto,
-  type MediaSerieItemDto,
-  type MediaSerieWriteRequest,
-  type MediaSerieItemWriteRequest,
+import type {
+  MediaSerieDto,
+  MediaSerieItemDto,
+  MediaSerieWriteRequest,
+  MediaSerieItemWriteRequest,
 } from "../services/mediaSerieService"
 import {
   mediaClassificationService,
@@ -38,6 +33,12 @@ import {
   type MediaClassificationWriteRequest,
 } from "../services/mediaClassificationService"
 import { mediaAdmin } from "../services/mediaAdminService"
+import { hasToken } from "../utils/token"
+import { useNotificationsState } from "./useNotificationsState"
+import {
+  useSeriesState,
+  useTaxonsState,
+} from "./useTaxonsSeriesState"
 
 /* ═══════════════════════════ Types ═══════════════════════════ */
 
@@ -249,14 +250,6 @@ function writeJSON(key: string, value: unknown) {
   }
 }
 
-const hasToken = () => {
-  try {
-    return !!localStorage.getItem("token")
-  } catch {
-    return false
-  }
-}
-
 const isServerId = (id: string) => /^\d+$/.test(id)
 
 function ligneToItem(l: PanierLigneDto, known?: Photo): CartItem {
@@ -437,29 +430,41 @@ export function useAppState(
   )
   const [magazineOrders, setMagazineOrders] = useState<MagazineIssue[]>([])
 
-  const [notifications, setNotifications] = useState<NotificationDto[]>([])
-  const [notificationsLoading, setNotificationsLoading] = useState(false)
-  const [unreadCount, setUnreadCount] = useState(0)
+  const {
+    notifications,
+    notificationsLoading,
+    unreadCount,
+    refreshNotifications,
+    marquerNotificationLue,
+    marquerToutesNotificationsLues,
+    resetNotifications,
+  } = useNotificationsState(user)
 
-  const [categories, setCategories] = useState<MediaTaxonDto[]>([])
-  const [natures, setNatures] = useState<MediaTaxonDto[]>([])
-  const [taxonsLoading, setTaxonsLoading] = useState(false)
-
-  const [series, setSeries] = useState<MediaSerieDto[]>([])
-  const [seriesLoading, setSeriesLoading] = useState(false)
+  const {
+    categories,
+    natures,
+    taxonsLoading,
+    refreshTaxons,
+    createTaxon,
+    updateTaxon,
+    deleteTaxon,
+  } = useTaxonsState()
+  const {
+    series,
+    seriesLoading,
+    refreshSeries,
+    createSerie,
+    updateSerie,
+    deleteSerie,
+    getSerieItems,
+    addSerieItem,
+    removeSerieItem,
+    createSerieFromMedia,
+  } = useSeriesState()
 
   const cartRef = useRef(cart)
   cartRef.current = cart
   const syncedFor = useRef<string | number | null>(null)
-
-  const createSerieFromMedia = useCallback(
-    async (idMedia: number, req?: Partial<MediaSerieWriteRequest>) => {
-      const s = await mediaSerieService.createFromMedia(idMedia, req)
-      setSeries((prev) => [...prev, s])
-      return s
-    },
-    [],
-  )
 
   useEffect(() => {
     writeJSON(LS_FAV, favorites)
@@ -650,150 +655,6 @@ export function useAppState(
     [],
   )
 
-  /* ═══════════════════════════ Notifications ═══════════════════════════ */
-
-  const refreshNotifications = useCallback(async (page = 0, size = 20) => {
-    if (!hasToken()) {
-      setNotifications([])
-      setUnreadCount(0)
-      return
-    }
-    setNotificationsLoading(true)
-    try {
-      const [inbox, count] = await Promise.all([
-        notificationService.inbox(page, size),
-        notificationService.countNonLues(),
-      ])
-      setNotifications(inbox.content ?? [])
-      setUnreadCount(count)
-    } catch (e) {
-      console.warn("Notifications indisponibles :", getErrorMessage(e))
-    } finally {
-      setNotificationsLoading(false)
-    }
-  }, [])
-
-  const marquerNotificationLue = useCallback(async (id: number) => {
-    await notificationService.marquerLue(id)
-    setNotifications((prev) =>
-      prev.map((n) => (n.idNotification === id ? { ...n, lue: true } : n)),
-    )
-    setUnreadCount((c) => Math.max(0, c - 1))
-  }, [])
-
-  const marquerToutesNotificationsLues = useCallback(async () => {
-    await notificationService.marquerToutesLues()
-    setNotifications((prev) => prev.map((n) => ({ ...n, lue: true })))
-    setUnreadCount(0)
-  }, [])
-
-  /* ═══════════════════════════ Taxons ═══════════════════════════ */
-
-  const refreshTaxons = useCallback(async () => {
-    setTaxonsLoading(true)
-    try {
-      const [cats, nats] = await Promise.all([
-        mediaTaxonService.list("CATEGORIE"),
-        mediaTaxonService.list("NATURE"),
-      ])
-      setCategories(cats)
-      setNatures(nats)
-    } catch (e) {
-      console.warn("Taxons indisponibles :", getErrorMessage(e))
-    } finally {
-      setTaxonsLoading(false)
-    }
-  }, [])
-
-  const createTaxon = useCallback(async (req: MediaTaxonWriteRequest) => {
-    const t = await mediaTaxonService.create(req)
-    if (t.axe === "CATEGORIE") setCategories((prev) => [...prev, t])
-    else setNatures((prev) => [...prev, t])
-    return t
-  }, [])
-
-  const updateTaxon = useCallback(
-    async (id: number, req: MediaTaxonWriteRequest) => {
-      const t = await mediaTaxonService.update(id, req)
-      if (t.axe === "CATEGORIE")
-        setCategories((prev) => prev.map((x) => (x.idTaxon === id ? t : x)))
-      else setNatures((prev) => prev.map((x) => (x.idTaxon === id ? t : x)))
-      return t
-    },
-    [],
-  )
-
-  const deleteTaxon = useCallback(async (id: number) => {
-    await mediaTaxonService.remove(id)
-    setCategories((prev) => prev.filter((x) => x.idTaxon !== id))
-    setNatures((prev) => prev.filter((x) => x.idTaxon !== id))
-  }, [])
-
-  /* ═══════════════════════════ Séries ═══════════════════════════ */
-
-  const refreshSeries = useCallback(async () => {
-    setSeriesLoading(true)
-    try {
-      setSeries(await mediaSerieService.list())
-    } catch (e) {
-      console.warn("Séries indisponibles :", getErrorMessage(e))
-    } finally {
-      setSeriesLoading(false)
-    }
-  }, [])
-
-  const createSerie = useCallback(async (req: MediaSerieWriteRequest) => {
-    const s = await mediaSerieService.create(req)
-    setSeries((prev) => [...prev, s])
-    return s
-  }, [])
-
-  const updateSerie = useCallback(
-    async (id: number, req: MediaSerieWriteRequest) => {
-      const s = await mediaSerieService.update(id, req)
-      setSeries((prev) => prev.map((x) => (x.idSerie === id ? s : x)))
-      return s
-    },
-    [],
-  )
-
-  const deleteSerie = useCallback(async (id: number) => {
-    await mediaSerieService.remove(id)
-    setSeries((prev) => prev.filter((x) => x.idSerie !== id))
-  }, [])
-
-  const getSerieItems = useCallback(
-    async (idSerie: number) => mediaSerieService.items(idSerie),
-    [],
-  )
-
-  const addSerieItem = useCallback(
-    async (idSerie: number, req: MediaSerieItemWriteRequest) => {
-      const item = await mediaSerieService.addItem(idSerie, req)
-      setSeries((prev) =>
-        prev.map((x) =>
-          x.idSerie === idSerie ? { ...x, nbItems: (x.nbItems ?? 0) + 1 } : x,
-        ),
-      )
-      return item
-    },
-    [],
-  )
-
-  const removeSerieItem = useCallback(
-    async (idSerie: number, idMedia: number) => {
-      await mediaSerieService.removeItem(idSerie, idMedia)
-      setSeries((prev) =>
-        prev.map((x) =>
-          x.idSerie === idSerie
-            ? { ...x, nbItems: Math.max(0, (x.nbItems ?? 1) - 1) }
-            : x,
-        ),
-      )
-    },
-    [],
-  )
-
   /* ═══════════════════════════ Classification ═══════════════════════════ */
 
   const getClassification = useCallback(
@@ -845,8 +706,7 @@ export function useAppState(
       )
       setCommandes((prev) => (prev.length ? [] : prev))
       setServerTotal(null)
-      setNotifications([])
-      setUnreadCount(0)
+      resetNotifications()
       return
     }
     const key = user.id ?? user.email
@@ -886,17 +746,6 @@ export function useAppState(
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, hasPermission])
-
-  useEffect(() => {
-    if (!user || !hasToken()) return
-    const id = setInterval(() => {
-      notificationService
-        .countNonLues()
-        .then(setUnreadCount)
-        .catch(() => {})
-    }, 60_000)
-    return () => clearInterval(id)
-  }, [user])
 
   /* ═══════════════════════════ Dérivés ═══════════════════════════ */
 

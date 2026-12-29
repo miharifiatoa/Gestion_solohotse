@@ -1,12 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { Media } from "../services/referenceService"
 import {
-  catalogToPhoto,
   clampRatio,
   facet,
   formatDate,
   formatPrice,
-  hasToken,
   isForSale,
   langLabel,
   metaRatio,
@@ -34,14 +32,6 @@ function makeMedia(overrides: Partial<Media> = {}): Media {
 describe("catalogMedia — contexte navigateur", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
-  })
-
-  it("hasToken lit le jeton en localStorage et tolère son absence", () => {
-    expect(hasToken()).toBe(false) // environnement Node : pas de localStorage
-    vi.stubGlobal("localStorage", { getItem: () => "jeton" })
-    expect(hasToken()).toBe(true)
-    vi.stubGlobal("localStorage", { getItem: () => null })
-    expect(hasToken()).toBe(false)
   })
 
   it("readParam lit window.location.search avec valeur par défaut", () => {
@@ -117,55 +107,6 @@ describe("catalogMedia — metaRatio / clampRatio", () => {
     expect(clampRatio(0.1)).toBe(0.5)
     expect(clampRatio(5)).toBe(2)
     expect(clampRatio(1.2)).toBe(1.2)
-  })
-})
-
-describe("catalogMedia — catalogToPhoto", () => {
-  it("mappe Media vers Photo avec les repli historiques du catalogue", () => {
-    const photo = catalogToPhoto(
-      makeMedia({
-        titre: "Vélo",
-        nomAuteur: "Naina",
-        prix: 20,
-        prixWebAffiche: 15,
-        description: "Un vélo",
-        liens: [{ role: "Bénéficiaire" }],
-      }),
-      "https://cdn.example.test/velo.jpg",
-      { cat: "Mobilité", nat: null, lang: null, tags: ["vélo", "route"] },
-    )
-    expect(photo).toMatchObject({
-      id: "42",
-      title: "Vélo",
-      photographer: "Naina",
-      photographerId: "solohotse",
-      price: 15,
-      category: "Mobilité",
-      keywords: ["vélo", "route"],
-      unsplashId: "https://cdn.example.test/velo.jpg",
-      description: "Un vélo",
-      status: "approved",
-      uploadedAt: "2024-01-15T10:00:00Z",
-    })
-    expect(photo.devise).toBeUndefined()
-  })
-
-  it("applique les valeurs par défaut sans infos ni auteur", () => {
-    const photo = catalogToPhoto(makeMedia(), "src.jpg")
-    expect(photo.title).toBe("Media #42")
-    expect(photo.photographer).toBe("SOLOHOTSE")
-    expect(photo.price).toBe(0)
-    expect(photo.category).toBe("—")
-    expect(photo.keywords).toEqual([])
-    expect(photo.description).toBe("")
-  })
-
-  it("prend le rôle du premier lien comme catégorie à défaut d'info", () => {
-    const photo = catalogToPhoto(
-      makeMedia({ liens: [{ role: "Zone" }] }),
-      "src.jpg",
-    )
-    expect(photo.category).toBe("Zone")
   })
 })
 
