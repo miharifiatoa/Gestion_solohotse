@@ -4,8 +4,10 @@ import { useToast } from "../Toast"
 import {
   mediaClassificationService,
   type MediaClassificationDto,
+  type MediaClassificationWriteRequest,
 } from "../../services/mediaClassificationService"
 import { getErrorMessage } from "../../services/api"
+import type { MediaTaxonWriteRequest } from "../../services/mediaTaxonService"
 import {
   Icon,
   inputCls,
@@ -80,7 +82,7 @@ export function ClassificationModal({
     setBusy(true)
     setErr(null)
     try {
-      const payload: MediaClassificationDto = {
+      const payload: MediaClassificationWriteRequest = {
         idCategorie: form.idCategorie ? Number(form.idCategorie) : null,
         idNature: form.idNature ? Number(form.idNature) : null,
         langue: form.langue.trim().toUpperCase() || null,
@@ -108,8 +110,8 @@ export function ClassificationModal({
     }
     setBusy(true)
     try {
-      const payload = {
-        axe: quickCreate === "categorie" ? "CATEGORIE" : "NATURE" as const,
+      const payload: MediaTaxonWriteRequest = {
+        axe: quickCreate === "categorie" ? "CATEGORIE" : "NATURE",
         code: quickForm.code.trim().toUpperCase(),
         libelle: quickForm.libelle.trim(),
         actif: true,

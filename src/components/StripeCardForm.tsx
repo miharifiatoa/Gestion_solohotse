@@ -7,7 +7,7 @@ import {
   useStripe,
 } from "@stripe/react-stripe-js"
 import type { PaiementInitDto } from "../services/paiementService"
-import { card, danger, muted, outlineBtn, primaryBtn } from "../index.css"
+import { card, danger, muted, outlineBtn, primaryBtn } from "./checkout/styles"
 
 interface Props {
   init: PaiementInitDto

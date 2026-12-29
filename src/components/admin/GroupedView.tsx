@@ -9,7 +9,7 @@ import {
 import { Icon, ghostBtn, muted, primaryBtn } from "../mediatheque/ui"
 import { Pill } from "../adminUi"
 import { MediaCell } from "./MediaCell"
-import { webPrice } from "../../hooks/Usestorefront"
+import { webPrice } from "../../hooks/useStorefront"
 import type { Media } from "../../services/referenceService"
 import type { MediaTaxonDto } from "../../services/mediaTaxonService"
 import { resolveMediaSrc } from "../../services/mediaService"

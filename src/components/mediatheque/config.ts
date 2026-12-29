@@ -2,7 +2,7 @@ import type { MediaLien, MediaType } from "../../services/referenceService"
 
 export type { MediaLien, MediaType }
 
-export type IconName = "upload" | "image" | "video" | "audio" | "file" | "book" | "report" | "magazine" | "cart" | "library" | "help" | "check" | "x" | "eye" | "edit" | "trash" | "mic" | "camera" | "clipboard" | "alert" | "plus" | "menu" | "folder" | "chevR" | "chevL" | "dashboard" | "users" | "shield" | "chart" | "tag" | "checkCircle" | "log" | "refresh" | "search" | "lock" | "globe" | "star" | "panel" | "power"
+export type IconName = "upload" | "image" | "video" | "audio" | "file" | "book" | "report" | "magazine" | "cart" | "library" | "help" | "check" | "x" | "eye" | "edit" | "trash" | "mic" | "camera" | "clipboard" | "alert" | "plus" | "menu" | "folder" | "chevR" | "chevL" | "dashboard" | "users" | "shield" | "chart" | "tag" | "checkCircle" | "log" | "refresh" | "search" | "lock" | "globe" | "star" | "panel" | "power" | "chevD" | "grid" | "layers"
 
 const ext = (f: File) => (f.name.split(".").pop() ?? "").toLowerCase()
 const byExt = (list: string[]) => (f: File) => list.includes(ext(f))

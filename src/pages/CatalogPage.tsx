@@ -14,7 +14,7 @@ import Lightbox from "../components/Lightbox"
 import { mediaApi, type Media } from "../services/referenceService"
 import { resolveMediaSrc } from "../services/mediaService"
 import { panierApi } from "../services/commerceService"
-import { fmtAmount, webPrice } from "../hooks/Usestorefront"
+import { fmtAmount, webPrice } from "../hooks/useStorefront"
 import {
   mediaSerieService,
   type MediaSerieDto,
@@ -1225,7 +1225,7 @@ export default function CatalogPage() {
 
   const alive = useRef(true)
   const srcReq = useRef(new Set<number>())
-  const srcQueue = useRef<() => Promise<void>[]>([])
+  const srcQueue = useRef<Array<() => Promise<void>>>([])
   const srcActive = useRef(0)
   const clsReq = useRef(new Set<number>())
   const searchRef = useRef<HTMLInputElement | null>(null)

@@ -18,7 +18,7 @@ import {
   toPhoto,
   useCartActions,
   useLicences,
-} from "../hooks/Usestorefront"
+} from "../hooks/useStorefront"
 import { fmtMoney } from "../services/deviseService"
 import { fmtDate } from "../utils/formatters"
 
@@ -284,8 +284,8 @@ export default function PhotoDetailPage() {
     )
   }
   const openAuthor = () => {
+    // Pas de page "photographer" dans Page : destination à confirmer (cf. LOT1.md).
     setSelectedPhotographerId(author)
-    setPage("photographer")
   }
   const openRelated = (r: Related) => {
     setSelectedPhoto(toPhoto(r.media, r.src))
