@@ -4,9 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
-  type MouseEvent,
   type RefObject,
-  type SyntheticEvent,
 } from "react"
 import { useApp } from "../context/AppContext"
 import { useToast } from "../components/Toast"
