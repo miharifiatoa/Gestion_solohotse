@@ -14,7 +14,7 @@ import Lightbox from "../components/Lightbox"
 import { mediaApi, type Media } from "../services/referenceService"
 import { resolveMediaSrc } from "../services/mediaService"
 import { panierApi } from "../services/commerceService"
-import { webPrice } from "../hooks/useStorefront"
+import { toPhoto, webPrice } from "../hooks/useStorefront"
 import {
   mediaSerieService,
   type MediaSerieDto,
@@ -26,7 +26,6 @@ import {
 } from "../services/mediaClassificationService"
 import { fixLocalHost } from "../utils/mediaHelpers"
 import {
-  catalogToPhoto,
   clampRatio,
   facet,
   formatDate,
@@ -1613,7 +1612,10 @@ export default function CatalogPage() {
 
   /** Ajoute au panier serveur (connecté) ou local (visiteur). Lève une erreur en cas d'échec. */
   const addCore = async (m: Media, lic: string) => {
-    const photo = catalogToPhoto(m, srcs[m.idMedia] ?? "", info(m))
+    const photo = toPhoto(m, srcs[m.idMedia] ?? "", {
+      category: info(m).cat,
+      keywords: info(m).tags,
+    })
     if (user && hasToken()) {
       await panierApi.ajouter(m.idMedia, lic)
       await refreshCart()
@@ -1686,7 +1688,10 @@ export default function CatalogPage() {
   }
 
   const openDetail = (m: Media) => {
-    setSelectedPhoto(catalogToPhoto(m, srcs[m.idMedia] ?? "", info(m)))
+    setSelectedPhoto(toPhoto(m, srcs[m.idMedia] ?? "", {
+      category: info(m).cat,
+      keywords: info(m).tags,
+    }))
     setPage("detail")
   }
 
@@ -2330,7 +2335,10 @@ export default function CatalogPage() {
 
       {fullscreen && qvMedia && srcs[qvMedia.idMedia] && (
         <Lightbox
-          photo={catalogToPhoto(qvMedia, srcs[qvMedia.idMedia], info(qvMedia))}
+          photo={toPhoto(qvMedia, srcs[qvMedia.idMedia], {
+            category: info(qvMedia).cat,
+            keywords: info(qvMedia).tags,
+          })}
           onClose={() => setFullscreen(false)}
         />
       )}
