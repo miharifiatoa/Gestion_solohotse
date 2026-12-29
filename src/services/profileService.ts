@@ -75,7 +75,9 @@ function currentActeurId(): number {
   try {
     const id = JSON.parse(localStorage.getItem("user") ?? "null")?.id
     if (id) return Number(id)
-  } catch {}
+  } catch {
+    // Stockage illisible : la session est de toute façon invalide.
+  }
   throw new Error("Session invalide : veuillez vous reconnecter.")
 }
 
@@ -183,8 +185,12 @@ export const profileService = {
         motDePasse: ancienMotDePasse,
       })
     } catch (e) {
-      if (axios.isAxiosError(e) && e.response?.status === 401)
-        throw new Error("Ancien mot de passe incorrect.")
+      if (axios.isAxiosError(e) && e.response?.status === 401) {
+        const error = new Error("Ancien mot de passe incorrect.")
+        // `cause` explicite (lib ES2020 : pas d'option au constructeur).
+        ;(error as Error & { cause?: unknown }).cause = e
+        throw error
+      }
       throw e
     }
     const { data } = await api.post<{ resetToken: string }>(
