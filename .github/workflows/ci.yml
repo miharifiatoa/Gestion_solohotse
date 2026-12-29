@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Typecheck, lint, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js 22 (cache npm sur package-lock.json)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      # Installation figée : package-lock.json est le seul lockfile du dépôt
+      # (lot 3, C-06). --ignore-scripts comme pour toutes les installations
+      # du projet.
+      - name: Install (npm ci, figé)
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # 0 erreur exigée ; les 199 warnings de dette héritée (any, unused,
+      # exhaustive-deps, react-refresh) restent affichés et suivis au lot 4.
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests unitaires
+        run: npm run test:run
+
+      - name: Build (gaté sur le typecheck)
+        run: npm run build
+
+      # Seuil `critical` tant que la vulnérabilité haute `xlsx` (sans
+      # correctif npm, décision du propriétaire — LOT1.md §C) n'est pas
+      # résolue : toute nouvelle vulnérabilité critique fera échouer la CI.
+      # Remonter à `high` dès la migration/neutralisation de xlsx.
+      - name: Audit (critique)
+        run: npm audit --audit-level=critical

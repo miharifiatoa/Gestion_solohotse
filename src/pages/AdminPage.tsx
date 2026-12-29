@@ -133,7 +133,9 @@ export default function AdminPage() {
                   urls.push(fixLocalHost(u))
                   return
                 }
-              } catch {}
+              } catch {
+                // Variante indisponible : l'URL suivante est essayée.
+              }
             }
           }))
 
@@ -234,7 +236,9 @@ export default function AdminPage() {
             ?.scrollIntoView({ behavior: "smooth", block: "center" })
         }, 400)
       }
-    } catch {}
+    } catch {
+      // URL indisponible : aucun paramètre à restaurer.
+    }
   }
 
   /* ── Navigation (sidebar) ── */

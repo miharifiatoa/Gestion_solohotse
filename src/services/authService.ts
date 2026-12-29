@@ -23,7 +23,7 @@ function normalize(s: string): string {
   return s
     .trim()
     .toLowerCase()
-    .replace(/[\s\-]+/g, "_")
+    .replace(/[\s-]+/g, "_")
     .replace(/_+/g, "_")
 }
 

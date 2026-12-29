@@ -68,7 +68,6 @@ export function ColumnFilterButton({
   const f = filter ?? EMPTY_FILTER
   const active = isActiveFilter(filter)
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const all = useMemo(
     () =>
       open
