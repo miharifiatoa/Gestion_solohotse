@@ -59,7 +59,7 @@ export async function uploadMedia(
 
 /** Récupère l'URL signée et l'utilise directement comme `src` <img> */
 export async function resolveMediaSrc(
-  idMedia: number,
+  idMedia: number | string,
   variante: MediaVariante = "WEB",
 ): Promise<string> {
   return mediaApi.signedUrl(idMedia, variante)

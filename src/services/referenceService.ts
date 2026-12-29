@@ -277,7 +277,7 @@ export const mediaApi = {
   confirm: (idMedia: number) =>
     api.post(`/api/media/${idMedia}/confirm`).then(() => undefined),
 
-  signedUrl: (idMedia: number, variante: MediaVariante = "WEB") =>
+  signedUrl: (idMedia: number | string, variante: MediaVariante = "WEB") =>
     data(
       api.get<string>(`/api/media/${idMedia}/url`, { params: { variante } }),
     ),
