@@ -1,0 +1,74 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+@import 'tailwindcss';
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 4px);
+  --font-sans: 'Inter', sans-serif;
+  --font-serif: 'DM Serif Display', serif;
+  --font-mono: 'DM Mono', monospace;
+}
+
+:root {
+  --background: #0c0c0e;
+  --foreground: #f0ede8;
+  --card: #141418;
+  --card-foreground: #f0ede8;
+  --primary: #177fe76e;
+  --primary-foreground: #0c0c0e;
+  --secondary: #1e1e24;
+  --secondary-foreground: #b8b4ac;
+  --muted: #1a1a20;
+  --muted-foreground: #7a7670;
+  --accent: #7edae8;
+  --accent-foreground: #0c0c0e;
+  --border: #2a2a32;
+  --ring: #7ed1e8;
+  --radius: 6px;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: 'Inter', sans-serif;
+}
+
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
+*:hover {
+  scrollbar-width: thin;
+}
+
+/* Fondu enchaîné des fonds de modales (diaporama partagé) */
+@keyframes modal-bg-fade {
+  from { opacity: 0 }
+  to { opacity: 1 }
+}
+.modal-bg-fade {
+  animation: modal-bg-fade 1.4s ease-in-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-bg-fade { animation: none; }
+}
