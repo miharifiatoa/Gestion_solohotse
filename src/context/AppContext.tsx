@@ -8,14 +8,7 @@ import {
   useRef,
   useState,
 } from "react"
-import api, { getErrorMessage } from "../services/api"
-import {
-  panierApi,
-  commandeApi,
-  type PanierDto,
-  type PanierLigneDto,
-  type CommandeDto,
-} from "../services/commerceService"
+import type { CommandeDto } from "../services/commerceService"
 import type { NotificationDto } from "../services/notificationService"
 import type {
   MediaTaxonDto,
@@ -34,6 +27,16 @@ import {
 } from "../services/mediaClassificationService"
 import { mediaAdmin } from "../services/mediaAdminService"
 import { hasToken } from "../utils/token"
+import {
+  LS_FAV,
+  LS_QUERIES,
+  readJSON,
+  writeJSON,
+} from "./appStateStorage"
+import { useAuthState } from "./useAuthState"
+import { useCommandesState } from "./useCommandesState"
+import { useMagazineState } from "./useMagazineState"
+import { usePanierState } from "./usePanierState"
 import { useNotificationsState } from "./useNotificationsState"
 import {
   useSeriesState,
@@ -224,66 +227,6 @@ interface AppContextType {
   openEquipeAuth: () => void
 }
 
-/* ═══════════════════════════ Persistance ═══════════════════════════ */
-
-const LS_USER = "sh_user"
-const LS_FAV = "sh_favorites"
-const LS_CART = "sh_cart"
-const LS_MAG = "sh_magazine_cart"
-const LS_QUERIES = "sh_page_queries"
-
-function readJSON<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key)
-    if (!raw) return fallback
-    return JSON.parse(raw) as T
-  } catch {
-    return fallback
-  }
-}
-
-function writeJSON(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    /* quota */
-  }
-}
-
-const isServerId = (id: string) => /^\d+$/.test(id)
-
-function ligneToItem(l: PanierLigneDto, known?: Photo): CartItem {
-  const id = String(l.idMedia)
-  const devise = (l.devise ?? "USD").toUpperCase()
-  const base: Photo = known ?? {
-    id,
-    title: l.titre ?? `Media #${id}`,
-    photographer: "SOLOHOTSE",
-    photographerId: "solohotse",
-    price: 0,
-    devise,
-    category: "Androy",
-    keywords: [],
-    rating: 0,
-    reviewCount: 0,
-    sales: 0,
-    unsplashId: "",
-    description: "",
-    status: "approved",
-    uploadedAt: new Date().toISOString(),
-  }
-  const prix = Number(l.prixUnitaire ?? 0)
-  return {
-    photo: { ...base, title: l.titre ?? base.title, price: prix, devise },
-    quantity: l.quantite ?? 1,
-    licence: l.licence ?? "WEB",
-    idLigne: l.idLigne,
-    prixUnitaire: prix,
-    devise,
-    erreur: l.erreur ?? null,
-  }
-}
-
 /* ═══════════════════════════ Contexte ═══════════════════════════ */
 
 export const AppContext = createContext<AppContextType>({} as AppContextType)
@@ -336,86 +279,34 @@ export function useAppState(
     writeJSON(LS_QUERIES, queries)
   }, [queries])
 
-  const [cart, setCart] = useState<CartItem[]>(() =>
-    readJSON<CartItem[]>(LS_CART, []).map((i) => {
-      const devise = (i.devise ?? i.photo?.devise ?? "USD").toUpperCase()
-      return {
-        ...i,
-        licence: i.licence || "WEB",
-        devise,
-        photo: { ...i.photo, devise },
-      }
-    }),
-  )
-  const [serverTotal, setServerTotal] = useState<{
-    total: number
-    devise: string | null
-  } | null>(null)
-  const [cartBusy, setCartBusy] = useState(false)
-  const [cartError, setCartError] = useState<string | null>(null)
-  const [commandes, setCommandes] = useState<CommandeDto[]>([])
+  const {
+    cart,
+    addToCart,
+    buyNow,
+    removeFromCart,
+    clearCart,
+    changeLicence,
+    refreshCart,
+    cartTotal,
+    cartDevise,
+    cartBusy,
+    cartError,
+    applyPanier,
+    clearServerLines,
+    syncLocalToServer,
+  } = usePanierState(setPage)
 
-  const [user, setUser] = useState<User | null>(() =>
-    readJSON<User | null>(LS_USER, null),
-  )
-
-  /* ⬇️ hasPermission AVANT useEffect */
-  const hasPermission = useCallback(
-    (permission: string) => {
-      const perms = user?.permissions
-      if (!perms) return false
-      return perms.includes("ALL") || perms.includes(permission)
-    },
-    [user],
-  )
-
-  /* ⬇️ Périmètre */
-  const [acces, setAcces] = useState<Perimetre | null>(
-    () => user?.acces ?? null,
-  )
-
-  const refreshAcces = useCallback(async () => {
-    if (!user?.id || !hasToken()) {
-      setAcces(null)
-      return
-    }
-    try {
-      const { data } = await api.get<Perimetre>(
-        `/api/acteurs/${user.id}/acces/effectif`,
-      )
-      setAcces(data)
-      setUser((prev) => (prev ? { ...prev, acces: data } : prev))
-    } catch (e) {
-      console.warn("Accès indisponible :", getErrorMessage(e))
-    }
-  }, [user?.id])
-
-  useEffect(() => {
-    if (!user || !hasToken()) {
-      setAcces(null)
-      return
-    }
-    if (user.acces) setAcces(user.acces)
-    else refreshAcces()
-  }, [user, refreshAcces])
-
-  const canAccessProgramme = useCallback(
-    (id: number) => !!acces && (acces.global || acces.programmes.includes(id)),
-    [acces],
-  )
-  const canAccessActivite = useCallback(
-    (id: number) => !!acces && (acces.global || acces.activites.includes(id)),
-    [acces],
-  )
-  const canAccessGroupement = useCallback(
-    (id: number) => !!acces && (acces.global || acces.groupements.includes(id)),
-    [acces],
-  )
-  const canAccessLocalisation = useCallback(
-    (id: number) =>
-      !!acces && (acces.global || acces.localisations.includes(id)),
-    [acces],
-  )
+  const {
+    user,
+    setUser,
+    hasPermission,
+    acces,
+    refreshAcces,
+    canAccessProgramme,
+    canAccessActivite,
+    canAccessGroupement,
+    canAccessLocalisation,
+  } = useAuthState()
 
   const [photos, setPhotos] = useState<Photo[]>([])
   const [reviews, setReviews] = useState<Review[]>([])
@@ -425,10 +316,14 @@ export function useAppState(
   const [selectedPhotographerId, setSelectedPhotographerId] =
     useState<string | null>(null)
 
-  const [magazineCart, setMagazineCart] = useState<MagazineIssue[]>(() =>
-    readJSON<MagazineIssue[]>(LS_MAG, []),
-  )
-  const [magazineOrders, setMagazineOrders] = useState<MagazineIssue[]>([])
+  const {
+    magazineCart,
+    magazineOrders,
+    addMagazineToCart,
+    removeMagazineFromCart,
+    clearMagazineCart,
+    addMagazineOrder,
+  } = useMagazineState()
 
   const {
     notifications,
@@ -462,198 +357,19 @@ export function useAppState(
     createSerieFromMedia,
   } = useSeriesState()
 
-  const cartRef = useRef(cart)
-  cartRef.current = cart
   const syncedFor = useRef<string | number | null>(null)
 
   useEffect(() => {
     writeJSON(LS_FAV, favorites)
   }, [favorites])
-  useEffect(() => {
-    writeJSON(LS_CART, cart)
-  }, [cart])
-  useEffect(() => {
-    writeJSON(LS_MAG, magazineCart)
-  }, [magazineCart])
-  useEffect(() => {
-    if (user) {
-      writeJSON(LS_USER, user)
-      if (localStorage.getItem("token"))
-        localStorage.setItem("user", JSON.stringify(user))
-    } else {
-      localStorage.removeItem(LS_USER)
-    }
-  }, [user])
-
-  /* ═══════════════════════════ Panier ═══════════════════════════ */
-
-  const applyPanier = useCallback((p: PanierDto) => {
-    setCart((prev) => {
-      const mapped = (p.lignes ?? []).map((l) =>
-        ligneToItem(
-          l,
-          prev.find((i) => i.photo.id === String(l.idMedia))?.photo,
-        ),
-      )
-      const keep = prev.filter((i) => !i.idLigne && !isServerId(i.photo.id))
-      return [...mapped, ...keep]
-    })
-    setServerTotal({ total: Number(p.total ?? 0), devise: p.devise ?? null })
-  }, [])
-
-  const run = useCallback(
-    async (fn: () => Promise<void>): Promise<string | null> => {
-      setCartBusy(true)
-      setCartError(null)
-      try {
-        await fn()
-        return null
-      } catch (e) {
-        const msg = getErrorMessage(e) || "Opération impossible"
-        setCartError(msg)
-        return msg
-      } finally {
-        setCartBusy(false)
-      }
-    },
-    [],
-  )
-
-  const refreshCart = useCallback(async () => {
-    if (!hasToken()) return
-    await run(async () => {
-      applyPanier(await panierApi.get())
-    })
-  }, [run, applyPanier])
-
-  const addToCart = useCallback(
-    async (photo: Photo, licence = "WEB"): Promise<string | null> => {
-      const devise = photo.devise ?? "USD"
-      if (hasToken() && isServerId(photo.id)) {
-        return run(async () => {
-          applyPanier(await panierApi.ajouter(Number(photo.id), licence))
-        })
-      }
-      setCart((prev) =>
-        prev.some((i) => i.photo.id === photo.id)
-          ? prev
-          : [
-              ...prev,
-              { photo: { ...photo, devise }, quantity: 1, licence, devise },
-            ],
-      )
-      return null
-    },
-    [run, applyPanier],
-  )
-
-  const buyNow = useCallback(
-    async (photo: Photo, licence = "WEB"): Promise<string | null> => {
-      if (!cartRef.current.some((i) => i.photo.id === photo.id)) {
-        const err = await addToCart(photo, licence)
-        if (err) return err
-      }
-      setPage("checkout" as Page)
-      return null
-    },
-    [addToCart],
-  )
-
-  const removeFromCart = useCallback(
-    async (id: string) => {
-      const item = cartRef.current.find((i) => i.photo.id === id)
-      if (item?.idLigne && hasToken()) {
-        const idLigne = item.idLigne
-        await run(async () => {
-          applyPanier(await panierApi.retirer(idLigne))
-        })
-        return
-      }
-      setCart((prev) => prev.filter((i) => i.photo.id !== id))
-    },
-    [applyPanier, run],
-  )
-
-  const changeLicence = useCallback(
-    async (id: string, licence: string) => {
-      const item = cartRef.current.find((i) => i.photo.id === id)
-      if (!item || item.licence === licence) return
-      if (item.idLigne && hasToken()) {
-        const idLigne = item.idLigne
-        await run(async () => {
-          try {
-            await panierApi.retirer(idLigne)
-            applyPanier(await panierApi.ajouter(Number(id), licence))
-          } catch (e) {
-            try {
-              applyPanier(await panierApi.get())
-            } catch {
-              /* ignore */
-            }
-            throw e
-          }
-        })
-        return
-      }
-      setCart((prev) =>
-        prev.map((i) => (i.photo.id === id ? { ...i, licence } : i)),
-      )
-    },
-    [applyPanier, run],
-  )
-
-  const clearCart = useCallback(async () => {
-    if (hasToken() && cartRef.current.some((i) => i.idLigne)) {
-      let ok = true
-      await run(async () => {
-        try {
-          await panierApi.vider()
-        } catch (e) {
-          ok = false
-          throw e
-        }
-      })
-      if (!ok) return
-    }
-    setCart([])
-    setServerTotal(null)
-  }, [run])
-
-  /* ═══════════════════════════ Commandes ═══════════════════════════ */
-
-  const refreshCommandes = useCallback(async () => {
-    if (!hasToken()) return
-    try {
-      setCommandes(await commandeApi.mesCommandes())
-    } catch (e) {
-      console.warn("Commandes indisponibles :", getErrorMessage(e))
-    }
-  }, [])
-
-  const passerCommande = useCallback(async (): Promise<CommandeDto> => {
-    const c = await commandeApi.passer()
-    setCommandes((prev) => [
-      c,
-      ...prev.filter((x) => x.idCommande !== c.idCommande),
-    ])
-    try {
-      applyPanier(await panierApi.get())
-    } catch {
-      /* ignore */
-    }
-    return c
-  }, [applyPanier])
-
-  const confirmerPaiement = useCallback(
-    async (idCommande: number, reference: string): Promise<CommandeDto> => {
-      const c = await commandeApi.confirmerPaiement(idCommande, reference)
-      setCommandes((prev) =>
-        prev.map((x) => (x.idCommande === c.idCommande ? { ...x, ...c } : x)),
-      )
-      return c
-    },
-    [],
-  )
+  const {
+    commandes,
+    refreshCommandes,
+    passerCommande,
+    confirmerPaiement,
+    orders,
+    resetCommandes,
+  } = useCommandesState(applyPanier)
 
   /* ═══════════════════════════ Classification ═══════════════════════════ */
 
@@ -701,11 +417,8 @@ export function useAppState(
   useEffect(() => {
     if (!user || !hasToken()) {
       syncedFor.current = null
-      setCart((prev) =>
-        prev.some((i) => i.idLigne) ? prev.filter((i) => !i.idLigne) : prev,
-      )
-      setCommandes((prev) => (prev.length ? [] : prev))
-      setServerTotal(null)
+      clearServerLines()
+      resetCommandes()
       resetNotifications()
       return
     }
@@ -713,28 +426,7 @@ export function useAppState(
     if (syncedFor.current === key) return
     syncedFor.current = key
     ;(async () => {
-      setCartBusy(true)
-      try {
-        let last: PanierDto | null = null
-        const locals = cartRef.current.filter(
-          (i) => !i.idLigne && isServerId(i.photo.id),
-        )
-        for (const i of locals) {
-          try {
-            last = await panierApi.ajouter(
-              Number(i.photo.id),
-              i.licence || "WEB",
-            )
-          } catch {
-            /* ignore */
-          }
-        }
-        applyPanier(last ?? (await panierApi.get()))
-      } catch (e) {
-        setCartError(getErrorMessage(e) || "Panier indisponible")
-      } finally {
-        setCartBusy(false)
-      }
+      await syncLocalToServer()
 
       refreshCommandes().catch(() => {})
       if (hasPermission("NOTIFICATION_READ"))
@@ -749,29 +441,6 @@ export function useAppState(
 
   /* ═══════════════════════════ Dérivés ═══════════════════════════ */
 
-  const hasLocalOnly = cart.some((i) => !i.idLigne)
-  const cartTotal =
-    serverTotal && !hasLocalOnly
-      ? serverTotal.total
-      : cart.reduce(
-          (s, i) => s + (i.prixUnitaire ?? i.photo.price) * i.quantity,
-          0,
-        )
-  const cartDevise =
-    serverTotal?.devise ?? cart.find((i) => i.devise)?.devise ?? "USD"
-
-  const orders = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          commandes
-            .filter((c) => c.statut === "PAYEE")
-            .flatMap((c) => (c.lignes ?? []).map((l) => String(l.idMedia))),
-        ),
-      ),
-    [commandes],
-  )
-
   const toggleFavorite = useCallback((id: string) => {
     setFavorites((prev) =>
       prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id],
@@ -782,23 +451,6 @@ export function useAppState(
     (r: Review) => setReviews((prev) => [...prev, r]),
     [],
   )
-
-  const addMagazineToCart = useCallback((issue: MagazineIssue) => {
-    setMagazineCart((prev) =>
-      prev.some((item) => item.id === issue.id) ? prev : [...prev, issue],
-    )
-  }, [])
-  const removeMagazineFromCart = useCallback((id: string) => {
-    setMagazineCart((prev) => prev.filter((item) => item.id !== id))
-  }, [])
-  const clearMagazineCart = useCallback(() => {
-    setMagazineCart([])
-  }, [])
-  const addMagazineOrder = useCallback((issue: MagazineIssue) => {
-    setMagazineOrders((prev) =>
-      prev.some((item) => item.id === issue.id) ? prev : [...prev, issue],
-    )
-  }, [])
 
   /* ═══════════════════════════ Retour ═══════════════════════════ */
 
@@ -922,6 +574,7 @@ export function useAppState(
       passerCommande,
       confirmerPaiement,
       user,
+      setUser,
       hasPermission,
       notifications,
       notificationsLoading,

@@ -105,6 +105,19 @@ La procédure a été exécutée **en bac à sable** sur un clone miroir neuf du
 
 **Reste à la charge du propriétaire avant exécution réelle** (§3 inchangée) : rotations (`ROTATION.md`), sauvegarde miroir complète hors de l'environnement de l'agent, inventaire des clones/contributeurs et fenêtre de gel des pushes, recréation de `import-codes.local.csv` hors dépôt, décision d'hébergement des photos retirées. Après fusion du lot 5, répéter exactement la même procédure sur la nouvelle pointe (le script restauré sera alors celui du lot 5) : force-push du miroir, demande de purge au support GitHub, re-clonage de tous les contributeurs.
 
+**Répétition n°2 (post-lot 5, 2026-12-29, pointe `5082392`)** : même procédure complète refaite sur un miroir neuf — pack 582,15 Mio → **1,07 Mio**, 49 → 48 commits, tous les comptages sensibles à 0, arbre du sommet réécrit **identique** à `origin/main` (`87b17ac…`), et gates verts sur le clone réécrit avec la suite du lot 5 (typecheck 0, **tests 138/138**, build OK). Trois passages `filter-repo` (dont le fichier au nom à espaces, dès le départ cette fois). La fenêtre de purge est donc **techniquement prête à lancer** : il ne reste que les cases de coordination du §3, toutes à la charge du propriétaire (voir le journal de bord ci-dessous). Rappel d'ordre : rotations d'abord (`ROTATION.md`), purge ensuite.
+
+### Journal de bord de la fenêtre (à compléter par le propriétaire)
+
+- [ ] Rotations serveur exécutées (`ROTATION.md` §2) et anciennes clés révoquées — *non fait à ce jour*
+- [ ] Sauvegarde miroir complète du dépôt actuel réalisée hors de l'environnement de l'agent — *non confirmé*
+- [ ] Contributeurs/clones inventoriés et prévenus (« gel des pushes sur la fenêtre, re-clonage après purge ») — *non confirmé*
+- [ ] `import-codes.local.csv` recréé hors dépôt depuis la source légitime des codes — *non confirmé*
+- [ ] Destination des photos/librairies retirées décidée (stockage objet ou dépôt séparé) — *non décidé à ce jour*
+- [ ] Fenêtre (date/heure) fixée : ______
+- [ ] Exécution : les 3 passages `filter-repo` du §5bis sur un miroir neuf, restauration du script courant en commit séparé, vérifications par comptages, `git push --force --mirror origin` *(commande du propriétaire, quand les cases ci-dessus sont cochées)*
+- [ ] Après publication : demande de purge des caches au support GitHub, re-clonage de tous les contributeurs, contrôle `git ls-files` / taille du pack
+
 ## 6. Alternative minimale (si la réécriture complète est refusée)
 
 Si le propriétaire refuse la réécriture : les fichiers ne sont plus suivis et le dépôt redevient léger pour les nouveaux clones **sur la base des nouveaux commits**, mais l'historique `efb0ad3` continuera de contenir les photos, le binaire de 81 Mo, les métadonnées internes et la liste de données personnelles. Cette alternative **ne** supprime pas le risque C-01 ; elle doit être assumée explicitement et documentée.
