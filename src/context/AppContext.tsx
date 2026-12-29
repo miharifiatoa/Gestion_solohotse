@@ -36,13 +36,13 @@ import { hasToken } from "../utils/token"
 import {
   LS_CART,
   LS_FAV,
-  LS_MAG,
   LS_QUERIES,
   readJSON,
   writeJSON,
 } from "./appStateStorage"
 import { useAuthState } from "./useAuthState"
 import { useCommandesState } from "./useCommandesState"
+import { useMagazineState } from "./useMagazineState"
 import { useNotificationsState } from "./useNotificationsState"
 import {
   useSeriesState,
@@ -357,10 +357,14 @@ export function useAppState(
   const [selectedPhotographerId, setSelectedPhotographerId] =
     useState<string | null>(null)
 
-  const [magazineCart, setMagazineCart] = useState<MagazineIssue[]>(() =>
-    readJSON<MagazineIssue[]>(LS_MAG, []),
-  )
-  const [magazineOrders, setMagazineOrders] = useState<MagazineIssue[]>([])
+  const {
+    magazineCart,
+    magazineOrders,
+    addMagazineToCart,
+    removeMagazineFromCart,
+    clearMagazineCart,
+    addMagazineOrder,
+  } = useMagazineState()
 
   const {
     notifications,
@@ -404,9 +408,6 @@ export function useAppState(
   useEffect(() => {
     writeJSON(LS_CART, cart)
   }, [cart])
-  useEffect(() => {
-    writeJSON(LS_MAG, magazineCart)
-  }, [magazineCart])
   /* ═══════════════════════════ Panier ═══════════════════════════ */
 
   const applyPanier = useCallback((p: PanierDto) => {
@@ -665,23 +666,6 @@ export function useAppState(
     (r: Review) => setReviews((prev) => [...prev, r]),
     [],
   )
-
-  const addMagazineToCart = useCallback((issue: MagazineIssue) => {
-    setMagazineCart((prev) =>
-      prev.some((item) => item.id === issue.id) ? prev : [...prev, issue],
-    )
-  }, [])
-  const removeMagazineFromCart = useCallback((id: string) => {
-    setMagazineCart((prev) => prev.filter((item) => item.id !== id))
-  }, [])
-  const clearMagazineCart = useCallback(() => {
-    setMagazineCart([])
-  }, [])
-  const addMagazineOrder = useCallback((issue: MagazineIssue) => {
-    setMagazineOrders((prev) =>
-      prev.some((item) => item.id === issue.id) ? prev : [...prev, issue],
-    )
-  }, [])
 
   /* ═══════════════════════════ Retour ═══════════════════════════ */
 
