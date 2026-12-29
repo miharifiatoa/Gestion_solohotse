@@ -311,10 +311,19 @@ export function useAppState(
   authHandlers: AuthHandlers = DEFAULT_AUTH_HANDLERS,
 ): AppContextType {
   // Protection contre les appels sans argument ou un objet incomplet.
-  const safeAuthHandlers: AuthHandlers = {
-    openClientAuth: authHandlers?.openClientAuth ?? noopAuthHandler,
-    openEquipeAuth: authHandlers?.openEquipeAuth ?? noopAuthHandler,
-  }
+  // Les handlers passés par App sont des closures recréées à chaque rendu :
+  // on les lit via une ref pour exposer des callbacks stables (la valeur du
+  // contexte est mémoïsée plus bas), toujours avec le dernier handler reçu.
+  const authHandlersRef = useRef(authHandlers)
+  authHandlersRef.current = authHandlers
+  const openClientAuth = useCallback(() => {
+    const handlers = authHandlersRef.current
+    ;(handlers?.openClientAuth ?? noopAuthHandler)()
+  }, [])
+  const openEquipeAuth = useCallback(() => {
+    const handlers = authHandlersRef.current
+    ;(handlers?.openEquipeAuth ?? noopAuthHandler)()
+  }, [])
   const [page, setPage] = useState<Page>("home")
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null)
   const [selectedActeurId, setSelectedActeurId] = useState<number | null>(null)
@@ -473,7 +482,7 @@ export function useAppState(
 
   /* ═══════════════════════════ Panier ═══════════════════════════ */
 
-  const applyPanier = (p: PanierDto) => {
+  const applyPanier = useCallback((p: PanierDto) => {
     setCart((prev) => {
       const mapped = (p.lignes ?? []).map((l) =>
         ligneToItem(
@@ -485,101 +494,110 @@ export function useAppState(
       return [...mapped, ...keep]
     })
     setServerTotal({ total: Number(p.total ?? 0), devise: p.devise ?? null })
-  }
+  }, [])
 
-  const run = async (fn: () => Promise<void>): Promise<string | null> => {
-    setCartBusy(true)
-    setCartError(null)
-    try {
-      await fn()
-      return null
-    } catch (e) {
-      const msg = getErrorMessage(e) || "Opération impossible"
-      setCartError(msg)
-      return msg
-    } finally {
-      setCartBusy(false)
-    }
-  }
+  const run = useCallback(
+    async (fn: () => Promise<void>): Promise<string | null> => {
+      setCartBusy(true)
+      setCartError(null)
+      try {
+        await fn()
+        return null
+      } catch (e) {
+        const msg = getErrorMessage(e) || "Opération impossible"
+        setCartError(msg)
+        return msg
+      } finally {
+        setCartBusy(false)
+      }
+    },
+    [],
+  )
 
-  const refreshCart = async () => {
+  const refreshCart = useCallback(async () => {
     if (!hasToken()) return
     await run(async () => {
       applyPanier(await panierApi.get())
     })
-  }
+  }, [run, applyPanier])
 
-  const addToCart = async (
-    photo: Photo,
-    licence = "WEB",
-  ): Promise<string | null> => {
-    const devise = photo.devise ?? "USD"
-    if (hasToken() && isServerId(photo.id)) {
-      return run(async () => {
-        applyPanier(await panierApi.ajouter(Number(photo.id), licence))
-      })
-    }
-    setCart((prev) =>
-      prev.some((i) => i.photo.id === photo.id)
-        ? prev
-        : [
-            ...prev,
-            { photo: { ...photo, devise }, quantity: 1, licence, devise },
-          ],
-    )
-    return null
-  }
+  const addToCart = useCallback(
+    async (photo: Photo, licence = "WEB"): Promise<string | null> => {
+      const devise = photo.devise ?? "USD"
+      if (hasToken() && isServerId(photo.id)) {
+        return run(async () => {
+          applyPanier(await panierApi.ajouter(Number(photo.id), licence))
+        })
+      }
+      setCart((prev) =>
+        prev.some((i) => i.photo.id === photo.id)
+          ? prev
+          : [
+              ...prev,
+              { photo: { ...photo, devise }, quantity: 1, licence, devise },
+            ],
+      )
+      return null
+    },
+    [run, applyPanier],
+  )
 
-  const buyNow = async (
-    photo: Photo,
-    licence = "WEB",
-  ): Promise<string | null> => {
-    if (!cartRef.current.some((i) => i.photo.id === photo.id)) {
-      const err = await addToCart(photo, licence)
-      if (err) return err
-    }
-    setPage("checkout" as Page)
-    return null
-  }
+  const buyNow = useCallback(
+    async (photo: Photo, licence = "WEB"): Promise<string | null> => {
+      if (!cartRef.current.some((i) => i.photo.id === photo.id)) {
+        const err = await addToCart(photo, licence)
+        if (err) return err
+      }
+      setPage("checkout" as Page)
+      return null
+    },
+    [addToCart],
+  )
 
-  const removeFromCart = async (id: string) => {
-    const item = cartRef.current.find((i) => i.photo.id === id)
-    if (item?.idLigne && hasToken()) {
-      const idLigne = item.idLigne
-      await run(async () => {
-        applyPanier(await panierApi.retirer(idLigne))
-      })
-      return
-    }
-    setCart((prev) => prev.filter((i) => i.photo.id !== id))
-  }
+  const removeFromCart = useCallback(
+    async (id: string) => {
+      const item = cartRef.current.find((i) => i.photo.id === id)
+      if (item?.idLigne && hasToken()) {
+        const idLigne = item.idLigne
+        await run(async () => {
+          applyPanier(await panierApi.retirer(idLigne))
+        })
+        return
+      }
+      setCart((prev) => prev.filter((i) => i.photo.id !== id))
+    },
+    [applyPanier, run],
+  )
 
-  const changeLicence = async (id: string, licence: string) => {
-    const item = cartRef.current.find((i) => i.photo.id === id)
-    if (!item || item.licence === licence) return
-    if (item.idLigne && hasToken()) {
-      const idLigne = item.idLigne
-      await run(async () => {
-        try {
-          await panierApi.retirer(idLigne)
-          applyPanier(await panierApi.ajouter(Number(id), licence))
-        } catch (e) {
+  const changeLicence = useCallback(
+    async (id: string, licence: string) => {
+      const item = cartRef.current.find((i) => i.photo.id === id)
+      if (!item || item.licence === licence) return
+      if (item.idLigne && hasToken()) {
+        const idLigne = item.idLigne
+        await run(async () => {
           try {
-            applyPanier(await panierApi.get())
-          } catch {
-            /* ignore */
+            await panierApi.retirer(idLigne)
+            applyPanier(await panierApi.ajouter(Number(id), licence))
+          } catch (e) {
+            try {
+              applyPanier(await panierApi.get())
+            } catch {
+              /* ignore */
+            }
+            throw e
           }
-          throw e
-        }
-      })
-      return
-    }
-    setCart((prev) =>
-      prev.map((i) => (i.photo.id === id ? { ...i, licence } : i)),
-    )
-  }
+        })
+        return
+      }
+      setCart((prev) =>
+        prev.map((i) => (i.photo.id === id ? { ...i, licence } : i)),
+      )
+    },
+    [applyPanier, run],
+  )
 
-  const clearCart = async () => {
+  const clearCart = useCallback(async () => {
     if (hasToken() && cartRef.current.some((i) => i.idLigne)) {
       let ok = true
       await run(async () => {
@@ -594,20 +612,20 @@ export function useAppState(
     }
     setCart([])
     setServerTotal(null)
-  }
+  }, [run])
 
   /* ═══════════════════════════ Commandes ═══════════════════════════ */
 
-  const refreshCommandes = async () => {
+  const refreshCommandes = useCallback(async () => {
     if (!hasToken()) return
     try {
       setCommandes(await commandeApi.mesCommandes())
     } catch (e) {
       console.warn("Commandes indisponibles :", getErrorMessage(e))
     }
-  }
+  }, [])
 
-  const passerCommande = async (): Promise<CommandeDto> => {
+  const passerCommande = useCallback(async (): Promise<CommandeDto> => {
     const c = await commandeApi.passer()
     setCommandes((prev) => [
       c,
@@ -619,18 +637,18 @@ export function useAppState(
       /* ignore */
     }
     return c
-  }
+  }, [applyPanier])
 
-  const confirmerPaiement = async (
-    idCommande: number,
-    reference: string,
-  ): Promise<CommandeDto> => {
-    const c = await commandeApi.confirmerPaiement(idCommande, reference)
-    setCommandes((prev) =>
-      prev.map((x) => (x.idCommande === c.idCommande ? { ...x, ...c } : x)),
-    )
-    return c
-  }
+  const confirmerPaiement = useCallback(
+    async (idCommande: number, reference: string): Promise<CommandeDto> => {
+      const c = await commandeApi.confirmerPaiement(idCommande, reference)
+      setCommandes((prev) =>
+        prev.map((x) => (x.idCommande === c.idCommande ? { ...x, ...c } : x)),
+      )
+      return c
+    },
+    [],
+  )
 
   /* ═══════════════════════════ Notifications ═══════════════════════════ */
 
@@ -905,116 +923,210 @@ export function useAppState(
     [commandes],
   )
 
-  const toggleFavorite = (id: string) =>
+  const toggleFavorite = useCallback((id: string) => {
     setFavorites((prev) =>
       prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id],
     )
+  }, [])
 
-  const addReview = (r: Review) => setReviews((prev) => [...prev, r])
+  const addReview = useCallback(
+    (r: Review) => setReviews((prev) => [...prev, r]),
+    [],
+  )
+
+  const addMagazineToCart = useCallback((issue: MagazineIssue) => {
+    setMagazineCart((prev) =>
+      prev.some((item) => item.id === issue.id) ? prev : [...prev, issue],
+    )
+  }, [])
+  const removeMagazineFromCart = useCallback((id: string) => {
+    setMagazineCart((prev) => prev.filter((item) => item.id !== id))
+  }, [])
+  const clearMagazineCart = useCallback(() => {
+    setMagazineCart([])
+  }, [])
+  const addMagazineOrder = useCallback((issue: MagazineIssue) => {
+    setMagazineOrders((prev) =>
+      prev.some((item) => item.id === issue.id) ? prev : [...prev, issue],
+    )
+  }, [])
 
   /* ═══════════════════════════ Retour ═══════════════════════════ */
 
-  return {
-    page,
-    setPage,
-    selectedPhoto,
-    setSelectedPhoto,
-    pageQuery,
-    setPageQuery,
+  // Valeur mémoïsée : sans changement des dépendances, les consommateurs du
+  // contexte ne sont pas re-rendus (ex. ouverture d'une modale d'auth dans
+  // App). La liste exhaustive est vérifiée par react-hooks/exhaustive-deps.
+  return useMemo<AppContextType>(
+    () => ({
+      page,
+      setPage,
+      selectedPhoto,
+      setSelectedPhoto,
+      pageQuery,
+      setPageQuery,
 
-    cart,
-    addToCart,
-    buyNow,
-    removeFromCart,
-    clearCart,
-    changeLicence,
-    refreshCart,
-    cartTotal,
-    cartDevise,
-    cartBusy,
-    cartError,
+      cart,
+      addToCart,
+      buyNow,
+      removeFromCart,
+      clearCart,
+      changeLicence,
+      refreshCart,
+      cartTotal,
+      cartDevise,
+      cartBusy,
+      cartError,
 
-    commandes,
-    refreshCommandes,
-    passerCommande,
-    confirmerPaiement,
+      commandes,
+      refreshCommandes,
+      passerCommande,
+      confirmerPaiement,
 
-    user,
-    setUser,
-    hasPermission,
+      user,
+      setUser,
+      hasPermission,
 
-    notifications,
-    notificationsLoading,
-    unreadCount,
-    refreshNotifications,
-    marquerNotificationLue,
-    marquerToutesNotificationsLues,
+      notifications,
+      notificationsLoading,
+      unreadCount,
+      refreshNotifications,
+      marquerNotificationLue,
+      marquerToutesNotificationsLues,
 
-    categories,
-    natures,
-    taxonsLoading,
-    refreshTaxons,
-    createTaxon,
-    updateTaxon,
-    deleteTaxon,
+      categories,
+      natures,
+      taxonsLoading,
+      refreshTaxons,
+      createTaxon,
+      updateTaxon,
+      deleteTaxon,
 
-    series,
-    seriesLoading,
-    refreshSeries,
-    createSerie,
-    updateSerie,
-    deleteSerie,
-    getSerieItems,
-    addSerieItem,
-    removeSerieItem,
+      series,
+      seriesLoading,
+      refreshSeries,
+      createSerie,
+      updateSerie,
+      deleteSerie,
+      getSerieItems,
+      addSerieItem,
+      removeSerieItem,
 
-    getClassification,
-    getClassificationsMany,
-    upsertClassification,
-    deleteClassification,
+      getClassification,
+      getClassificationsMany,
+      upsertClassification,
+      deleteClassification,
 
-    acces,
-    refreshAcces,
-    canAccessProgramme,
-    canAccessActivite,
-    canAccessGroupement,
-    canAccessLocalisation,
+      acces,
+      refreshAcces,
+      canAccessProgramme,
+      canAccessActivite,
+      canAccessGroupement,
+      canAccessLocalisation,
 
-    validerMedia,
-    rejeterMedia,
+      validerMedia,
+      rejeterMedia,
 
-    photos,
-    setPhotos,
-    reviews,
-    addReview,
-    orders,
-    favorites,
-    toggleFavorite,
-    selectedPhotographerId,
-    setSelectedPhotographerId,
-    magazineCart,
-    addMagazineToCart: (issue) =>
-      setMagazineCart((prev) =>
-        prev.some((item) => item.id === issue.id) ? prev : [...prev, issue],
-      ),
-    removeMagazineFromCart: (id) =>
-      setMagazineCart((prev) => prev.filter((item) => item.id !== id)),
-    clearMagazineCart: () => setMagazineCart([]),
-    magazineOrders,
-    addMagazineOrder: (issue) =>
-      setMagazineOrders((prev) =>
-        prev.some((item) => item.id === issue.id) ? prev : [...prev, issue],
-      ),
-    createSerieFromMedia,
+      photos,
+      setPhotos,
+      reviews,
+      addReview,
+      orders,
+      favorites,
+      toggleFavorite,
+      selectedPhotographerId,
+      setSelectedPhotographerId,
+      magazineCart,
+      addMagazineToCart,
+      removeMagazineFromCart,
+      clearMagazineCart,
+      magazineOrders,
+      addMagazineOrder,
+      createSerieFromMedia,
 
-    selectedActeurId,
-    setSelectedActeurId,
+      selectedActeurId,
+      setSelectedActeurId,
 
-    // Point d'entrée unique pour les deux parcours d'authentification.
-    openAuth: safeAuthHandlers.openClientAuth,
-    openClientAuth: safeAuthHandlers.openClientAuth,
-    openEquipeAuth: safeAuthHandlers.openEquipeAuth,
-  }
+      // Point d'entrée unique pour les deux parcours d'authentification.
+      openAuth: openClientAuth,
+      openClientAuth,
+      openEquipeAuth,
+    }),
+    [
+      page,
+      selectedPhoto,
+      selectedActeurId,
+      pageQuery,
+      setPageQuery,
+      cart,
+      addToCart,
+      buyNow,
+      removeFromCart,
+      clearCart,
+      changeLicence,
+      refreshCart,
+      cartTotal,
+      cartDevise,
+      cartBusy,
+      cartError,
+      commandes,
+      refreshCommandes,
+      passerCommande,
+      confirmerPaiement,
+      user,
+      hasPermission,
+      notifications,
+      notificationsLoading,
+      unreadCount,
+      refreshNotifications,
+      marquerNotificationLue,
+      marquerToutesNotificationsLues,
+      categories,
+      natures,
+      taxonsLoading,
+      refreshTaxons,
+      createTaxon,
+      updateTaxon,
+      deleteTaxon,
+      series,
+      seriesLoading,
+      refreshSeries,
+      createSerie,
+      updateSerie,
+      deleteSerie,
+      getSerieItems,
+      addSerieItem,
+      removeSerieItem,
+      getClassification,
+      getClassificationsMany,
+      upsertClassification,
+      deleteClassification,
+      acces,
+      refreshAcces,
+      canAccessProgramme,
+      canAccessActivite,
+      canAccessGroupement,
+      canAccessLocalisation,
+      validerMedia,
+      rejeterMedia,
+      photos,
+      reviews,
+      addReview,
+      orders,
+      favorites,
+      toggleFavorite,
+      selectedPhotographerId,
+      magazineCart,
+      addMagazineToCart,
+      removeMagazineFromCart,
+      clearMagazineCart,
+      magazineOrders,
+      addMagazineOrder,
+      createSerieFromMedia,
+      // Point d'entrée unique pour les deux parcours d'authentification.
+      openClientAuth,
+      openEquipeAuth,
+    ],
+  )
 }
 
 export function useApp() {

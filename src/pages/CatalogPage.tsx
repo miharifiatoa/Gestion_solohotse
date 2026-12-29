@@ -8,13 +8,13 @@ import {
   type RefObject,
   type SyntheticEvent,
 } from "react"
-import { useApp, type Photo } from "../context/AppContext"
+import { useApp } from "../context/AppContext"
 import { useToast } from "../components/Toast"
 import Lightbox from "../components/Lightbox"
 import { mediaApi, type Media } from "../services/referenceService"
 import { resolveMediaSrc } from "../services/mediaService"
 import { panierApi } from "../services/commerceService"
-import { fmtAmount, webPrice } from "../hooks/useStorefront"
+import { webPrice } from "../hooks/useStorefront"
 import {
   mediaSerieService,
   type MediaSerieDto,
@@ -25,6 +25,19 @@ import {
   type MediaClassificationDto,
 } from "../services/mediaClassificationService"
 import { fixLocalHost } from "../utils/mediaHelpers"
+import {
+  catalogToPhoto,
+  clampRatio,
+  facet,
+  formatDate,
+  formatPrice,
+  hasToken,
+  isForSale,
+  langLabel,
+  metaRatio,
+  readParam,
+  type Info,
+} from "../utils/catalogMedia"
 
 /* ═══════════════════════════ Constantes ═══════════════════════════ */
 const PAGE_SIZE = 24
@@ -38,9 +51,6 @@ const SRC_CONCURRENCY = 6
 const CHIP_INTERVAL = 6000
 const CHIP_SLOTS = 3
 
-/* Mosaïque : bornes du ratio largeur/hauteur d'une carte (évite les bandes trop étroites ou trop larges) */
-const RATIO_MIN = 0.5
-const RATIO_MAX = 2
 const COL_GAP = 20 // px (gap-5)
 const SKELETON_RATIOS = [0.75, 1.33, 0.8, 1.2, 0.67, 1.5, 0.9, 1.1]
 
@@ -67,74 +77,7 @@ const LICENCES = [
   { code: "EXCLUSIVE", label: "Exclusive" },
 ]
 
-type Info = {
-  cat: string | null
-  nat: string | null
-  lang: string | null
-  tags: string[]
-}
 type Slots = { a: string | null; b: string | null; front: "a" | "b" }
-
-/* ═══════════════════════════ Utilitaires ═══════════════════════════ */
-
-const hasToken = () => {
-  try {
-    return !!localStorage.getItem("token")
-  } catch {
-    return false
-  }
-}
-const readParam = (k: string, d: string) => {
-  try {
-    return new URLSearchParams(window.location.search).get(k) ?? d
-  } catch {
-    return d
-  }
-}
-
-/** En vente = un prix affichable existe (prix Web calculé ou prix de base) */
-const isForSale = (m: Media) => (webPrice(m) ?? m.prix) != null
-
-const formatPrice = (m: Media) => {
-  const p = webPrice(m)
-  return p == null ? "—" : fmtAmount(p, m.devise)
-}
-
-const formatDate = (s?: string | null) => {
-  if (!s) return ""
-  const d = new Date(s)
-  return Number.isNaN(d.getTime())
-    ? s.slice(0, 10)
-    : d.toLocaleDateString("fr-FR", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
-}
-
-const langLabel = (l: string) => {
-  try {
-    return new Intl.DisplayNames(["fr"], { type: "language" }).of(l) ?? l
-  } catch {
-    return l
-  }
-}
-
-/** Ratio largeur/hauteur annoncé par le serveur (variantes générées, sinon original) ; null si inconnu */
-function metaRatio(m: Media): number | null {
-  const a = m as any
-  const files: any[] = a.fichiers ?? []
-  const withDims = (f: any) => f && f.largeur > 0 && f.hauteur > 0
-  const pick =
-    ["APERCU", "MINIATURE", "WEB", "ORIGINAL"]
-      .map((v) => files.find((f) => f.variante === v && withDims(f)))
-      .find(Boolean) ?? files.find(withDims)
-  const w = pick?.largeur ?? a.largeur ?? a.metadonnees?.largeur
-  const h = pick?.hauteur ?? a.hauteur ?? a.metadonnees?.hauteur
-  return w > 0 && h > 0 ? w / h : null
-}
-
-const clampRatio = (r: number) => Math.min(RATIO_MAX, Math.max(RATIO_MIN, r))
 
 /** Nombre de colonnes de la mosaïque selon la largeur réelle du conteneur */
 function useColumnCount(ref: RefObject<HTMLElement | null>) {
@@ -152,42 +95,6 @@ function useColumnCount(ref: RefObject<HTMLElement | null>) {
     return () => ro.disconnect()
   }, [ref])
   return n
-}
-
-function toPhoto(m: Media, src: string, info?: Info): Photo {
-  const id = String(m.idMedia)
-  return {
-    id,
-    title: m.titre ?? `Media #${id}`,
-    photographer: m.nomAuteur ?? "SOLOHOTSE",
-    photographerId: "solohotse",
-    price: webPrice(m) ?? 0,
-    category: info?.cat ?? m.liens?.[0]?.role ?? "—",
-    keywords: info?.tags ?? [],
-    rating: 4,
-    reviewCount: 0,
-    sales: 0,
-    unsplashId: src,
-    description: m.description ?? "",
-    status: "approved",
-    uploadedAt: m.creeLe,
-  }
-}
-
-function facet(
-  list: Media[],
-  get: (m: Media) => string | null | undefined | (string | null | undefined)[],
-) {
-  const map = new Map<string, number>()
-  list.forEach((m) => {
-    const v = get(m)
-    ;(Array.isArray(v) ? v : [v]).forEach((x) => {
-      if (x) map.set(x, (map.get(x) ?? 0) + 1)
-    })
-  })
-  return [...map.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr"))
-    .map(([value, count]) => ({ value, count }))
 }
 
 const Heart = ({ filled, size = 14 }: { filled: boolean; size?: number }) => (
@@ -1706,7 +1613,7 @@ export default function CatalogPage() {
 
   /** Ajoute au panier serveur (connecté) ou local (visiteur). Lève une erreur en cas d'échec. */
   const addCore = async (m: Media, lic: string) => {
-    const photo = toPhoto(m, srcs[m.idMedia] ?? "", info(m))
+    const photo = catalogToPhoto(m, srcs[m.idMedia] ?? "", info(m))
     if (user && hasToken()) {
       await panierApi.ajouter(m.idMedia, lic)
       await refreshCart()
@@ -1779,7 +1686,7 @@ export default function CatalogPage() {
   }
 
   const openDetail = (m: Media) => {
-    setSelectedPhoto(toPhoto(m, srcs[m.idMedia] ?? "", info(m)))
+    setSelectedPhoto(catalogToPhoto(m, srcs[m.idMedia] ?? "", info(m)))
     setPage("detail")
   }
 
@@ -2423,7 +2330,7 @@ export default function CatalogPage() {
 
       {fullscreen && qvMedia && srcs[qvMedia.idMedia] && (
         <Lightbox
-          photo={toPhoto(qvMedia, srcs[qvMedia.idMedia], info(qvMedia))}
+          photo={catalogToPhoto(qvMedia, srcs[qvMedia.idMedia], info(qvMedia))}
           onClose={() => setFullscreen(false)}
         />
       )}

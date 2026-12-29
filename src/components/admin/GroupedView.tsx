@@ -12,8 +12,7 @@ import { MediaCell } from "./MediaCell"
 import { webPrice } from "../../hooks/useStorefront"
 import type { Media } from "../../services/referenceService"
 import type { MediaTaxonDto } from "../../services/mediaTaxonService"
-import { resolveMediaSrc } from "../../services/mediaService"
-import { fixLocalHost } from "../../utils/mediaHelpers"
+import { useMediaImage } from "../../hooks/useMediaImage"
 
 /* ═══════════════════════════════════════════════════════════════════
    Styles — cohérents avec le reste de l'admin
@@ -255,44 +254,6 @@ export function GroupedView({
 /* ═══════════════════════════════════════════════════════════════════
    Carte média compacte (dans un groupe)
    ═══════════════════════════════════════════════════════════════════ */
-
-/* ── Image de fond (cache + chargement différé) ── */
-
-const imgCache = new Map<number, string | null>()
-
-export function useMediaImage(idMedia: number, enabled: boolean) {
-  const [url, setUrl] = useState<string | null>(imgCache.get(idMedia) ?? null)
-
-  useEffect(() => {
-    if (imgCache.has(idMedia)) {
-      setUrl(imgCache.get(idMedia) ?? null)
-      return
-    }
-    if (!enabled) return
-    let cancelled = false
-    ;(async () => {
-      let found: string | null = null
-      for (const variant of ["MINIATURE", "WEB"] as const) {
-        try {
-          const u = await resolveMediaSrc(idMedia, variant)
-          if (u) {
-            found = fixLocalHost(u)
-            break
-          }
-        } catch {
-          /* variante suivante */
-        }
-      }
-      imgCache.set(idMedia, found)
-      if (!cancelled) setUrl(found)
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [idMedia, enabled])
-
-  return url
-}
 
 const onImg = "rgba(255,255,255,.75)"
 const glassBar = {
