@@ -138,7 +138,6 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
       if (!document.hidden) advance()
     }, BG_INTERVAL)
     return () => clearInterval(it)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gallery.length])
 
   const value = useMemo<BgState>(

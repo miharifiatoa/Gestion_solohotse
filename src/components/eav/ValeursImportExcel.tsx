@@ -234,7 +234,7 @@ export default function ValeursImportExcel({ activite, onImported, onClose }: Pr
 
         /* ── Résolution du bénéficiaire : CIN prioritaire, puis code, puis nom ── */
         let benefId: number | null = null
-        let benefLabel = ""
+        let benefLabel: string
         const cand =
           (rawCin && benefIndex.byCin.get(normLabel(rawCin))) ||
           (rawCode && benefIndex.byCode.get(normLabel(rawCode))) ||

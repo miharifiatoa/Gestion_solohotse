@@ -36,7 +36,7 @@ export function kindOf(raw: unknown): Kind {
   if (/^[\d\s.+\-/]+$/.test(s) && /^(?:261|0)3\d{8}$/.test(d)) return "tel"
   if (extractCin(s) && !LETTER.test(s.replace(CIN_RE, ""))) return "cin"
   if (
-    /^\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}$/.test(s) ||
+    /^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/.test(s) ||
     /^\d{4}-\d{2}-\d{2}/.test(s)
   )
     return "date"
@@ -79,7 +79,7 @@ export function cleanValue(raw: unknown, type: string): string {
   const s = strip(raw)
   if (!s) return ""
   if (/date/i.test(type)) {
-    const m = s.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})$/)
+    const m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/)
     if (m)
       return `${
         m[3].length === 2 ? `20${m[3]}` : m[3]
