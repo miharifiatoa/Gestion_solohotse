@@ -11,7 +11,6 @@ import {
 import { getErrorMessage } from "../services/api"
 import {
   panierApi,
-  commandeApi,
   type PanierDto,
   type PanierLigneDto,
   type CommandeDto,
@@ -43,6 +42,7 @@ import {
   writeJSON,
 } from "./appStateStorage"
 import { useAuthState } from "./useAuthState"
+import { useCommandesState } from "./useCommandesState"
 import { useNotificationsState } from "./useNotificationsState"
 import {
   useSeriesState,
@@ -336,7 +336,6 @@ export function useAppState(
   } | null>(null)
   const [cartBusy, setCartBusy] = useState(false)
   const [cartError, setCartError] = useState<string | null>(null)
-  const [commandes, setCommandes] = useState<CommandeDto[]>([])
 
   const {
     user,
@@ -542,41 +541,14 @@ export function useAppState(
     setServerTotal(null)
   }, [run])
 
-  /* ═══════════════════════════ Commandes ═══════════════════════════ */
-
-  const refreshCommandes = useCallback(async () => {
-    if (!hasToken()) return
-    try {
-      setCommandes(await commandeApi.mesCommandes())
-    } catch (e) {
-      console.warn("Commandes indisponibles :", getErrorMessage(e))
-    }
-  }, [])
-
-  const passerCommande = useCallback(async (): Promise<CommandeDto> => {
-    const c = await commandeApi.passer()
-    setCommandes((prev) => [
-      c,
-      ...prev.filter((x) => x.idCommande !== c.idCommande),
-    ])
-    try {
-      applyPanier(await panierApi.get())
-    } catch {
-      /* ignore */
-    }
-    return c
-  }, [applyPanier])
-
-  const confirmerPaiement = useCallback(
-    async (idCommande: number, reference: string): Promise<CommandeDto> => {
-      const c = await commandeApi.confirmerPaiement(idCommande, reference)
-      setCommandes((prev) =>
-        prev.map((x) => (x.idCommande === c.idCommande ? { ...x, ...c } : x)),
-      )
-      return c
-    },
-    [],
-  )
+  const {
+    commandes,
+    refreshCommandes,
+    passerCommande,
+    confirmerPaiement,
+    orders,
+    resetCommandes,
+  } = useCommandesState(applyPanier)
 
   /* ═══════════════════════════ Classification ═══════════════════════════ */
 
@@ -627,7 +599,7 @@ export function useAppState(
       setCart((prev) =>
         prev.some((i) => i.idLigne) ? prev.filter((i) => !i.idLigne) : prev,
       )
-      setCommandes((prev) => (prev.length ? [] : prev))
+      resetCommandes()
       setServerTotal(null)
       resetNotifications()
       return
@@ -682,18 +654,6 @@ export function useAppState(
         )
   const cartDevise =
     serverTotal?.devise ?? cart.find((i) => i.devise)?.devise ?? "USD"
-
-  const orders = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          commandes
-            .filter((c) => c.statut === "PAYEE")
-            .flatMap((c) => (c.lignes ?? []).map((l) => String(l.idMedia))),
-        ),
-      ),
-    [commandes],
-  )
 
   const toggleFavorite = useCallback((id: string) => {
     setFavorites((prev) =>
