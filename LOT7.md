@@ -49,7 +49,7 @@ Même patron que `SeriesTab`/`TaxonsTab`/`AuditTab` : déplacement pur (211 lign
 
 ## 7. Actions manuelles à votre charge
 
-1. **Pousser la branche et ouvrir la PR** couvrant les lots 6 + 7 (16 commits locaux depuis `15acfb4`, + celui-ci) — ou me demander de le faire ; vérifier la CI.
+1. **Pousser la branche et ouvrir la PR** couvrant les lots 6 + 7 (16 commits locaux depuis `15acfb4`, celui-ci inclus) — ou me demander de le faire ; vérifier la CI.
 2. **Rotations serveur** (`ROTATION.md`) puis **fenêtre de purge** (`PURGE.md` §5bis, journal de bord à cocher) — répétition à refaire sur la nouvelle pointe après fusion.
 3. **Tests manuels** (§8), en particulier l'import Excel réel (le cluster d'extraction a changé de fichier, pas de comportement).
 
