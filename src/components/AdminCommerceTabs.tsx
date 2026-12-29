@@ -48,7 +48,6 @@ import { SelectionBar } from "./admin/SelectionBar"
 import { GroupedView } from "./admin/GroupedView"
 import {
   ErrBox,
-  StatutBadge,
   fieldGlass,
   mono,
   panelGlass,
@@ -62,7 +61,6 @@ export { CommandesTab } from "./admin/CommandesTab"
 
 import { fmtDate, fmtVal } from "../utils/formatters"
 import { NOTIF_TONE, STATUT_MEDIA_TONE } from "../utils/toneMaps"
-import { fmtMoney } from "../services/deviseService"
 
 import { ClassificationModal } from "./admin/ClassificationModal"
 import { GroupementModal } from "./admin/GroupementModal"
