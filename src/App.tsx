@@ -1,19 +1,22 @@
-import { useEffect, useRef, useState } from "react"
+import { Suspense, lazy, useEffect, useRef, useState } from "react"
 import Navbar from "./components/Navbar"
 import Footer from "./components/Footer"
-import CatalogPage from "./pages/CatalogPage"
-import PhotoDetailPage from "./pages/PhotoDetailPage"
-import CartPage from "./pages/CartPage"
-import CheckoutPage from "./pages/CheckoutPage"
-import ProfilePage from "./pages/ProfilePage"
-import AdminPage from "./pages/AdminPage"
-import UploadPage from "./pages/UploadPage"
-import ActivitiesPage from "./pages/ActivitiesPage"
-import MagazinePage from "./pages/MagazinePage"
 import VisitorLandingPage from "./pages/VisitorLandingPage"
-import ActeursProjetPage from "./pages/ActeursProjetPage"
-import ActeurDetailPage from "./pages/ActeurDetailPage"
-import MonEspacePage from "./pages/MonEspacePage"
+
+// Pages lourdes ou secondaires : chargées à la demande (code-splitting).
+// La landing (page par défaut) et la chrome (navbar/footer/modales) restent dans le bundle initial.
+const CatalogPage = lazy(() => import("./pages/CatalogPage"))
+const PhotoDetailPage = lazy(() => import("./pages/PhotoDetailPage"))
+const CartPage = lazy(() => import("./pages/CartPage"))
+const CheckoutPage = lazy(() => import("./pages/CheckoutPage"))
+const ProfilePage = lazy(() => import("./pages/ProfilePage"))
+const AdminPage = lazy(() => import("./pages/AdminPage"))
+const UploadPage = lazy(() => import("./pages/UploadPage"))
+const ActivitiesPage = lazy(() => import("./pages/ActivitiesPage"))
+const MagazinePage = lazy(() => import("./pages/MagazinePage"))
+const ActeursProjetPage = lazy(() => import("./pages/ActeursProjetPage"))
+const ActeurDetailPage = lazy(() => import("./pages/ActeurDetailPage"))
+const MonEspacePage = lazy(() => import("./pages/MonEspacePage"))
 import ClientAuthModal from "./components/ClientAuthModal"
 import EquipeAuthModal from "./components/EquipeAuthModal"
 import { AppContext, useAppState } from "./context/AppContext"
@@ -21,6 +24,18 @@ import { BackgroundProvider } from "./context/BackgroundContext"
 import { ToastProvider } from "./components/Toast"
 
 export type Page = "home" | "catalog" | "detail" | "magazine" | "activities" | "upload" | "profile" | "admin" | "cart" | "checkout" | "favorites" | "acteurs" | "acteurDetail" | "monEspace"
+
+function PageFallback() {
+  return (
+    <div
+      className="flex items-center justify-center py-24 text-sm"
+      style={{ color: "var(--muted-foreground)" }}
+      aria-busy="true"
+    >
+      Chargement…
+    </div>
+  )
+}
 
 function normalizedRole(value: unknown): string {
   return String(value ?? "")
@@ -143,23 +158,25 @@ export default function App() {
             ref={mainRef}
             className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
           >
-            {page === "home" && (
-              <VisitorLandingPage onAuthOpen={appState.openEquipeAuth} />
-            )}
-            {page === "catalog" && <CatalogPage />}
-            {page === "detail" && <PhotoDetailPage />}
-            {page === "cart" && <CartPage />}
-            {page === "checkout" && <CheckoutPage />}
-            {page === "profile" && <ProfilePage />}
-            {page === "admin" && <AdminPage />}
-            {page === "upload" && <UploadPage />}
-            {page === "activities" && <ActivitiesPage />}
-            {page === "magazine" && <MagazinePage />}
-            {page === "acteurs" && <ActeursProjetPage />}
-            {page === "acteurDetail" && selectedActeurId != null && (
-              <ActeurDetailPage idActeur={selectedActeurId} />
-            )}
-            {page === "monEspace" && <MonEspacePage />}
+            <Suspense fallback={<PageFallback />}>
+              {page === "home" && (
+                <VisitorLandingPage onAuthOpen={appState.openEquipeAuth} />
+              )}
+              {page === "catalog" && <CatalogPage />}
+              {page === "detail" && <PhotoDetailPage />}
+              {page === "cart" && <CartPage />}
+              {page === "checkout" && <CheckoutPage />}
+              {page === "profile" && <ProfilePage />}
+              {page === "admin" && <AdminPage />}
+              {page === "upload" && <UploadPage />}
+              {page === "activities" && <ActivitiesPage />}
+              {page === "magazine" && <MagazinePage />}
+              {page === "acteurs" && <ActeursProjetPage />}
+              {page === "acteurDetail" && selectedActeurId != null && (
+                <ActeurDetailPage idActeur={selectedActeurId} />
+              )}
+              {page === "monEspace" && <MonEspacePage />}
+            </Suspense>
           </main>
 
           <Footer />
