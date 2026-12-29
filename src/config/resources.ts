@@ -1,7 +1,7 @@
 import type { Api, Row } from "../services/referenceService"
 import { endpoints } from "../services/referenceService"
 
-export type FieldType = "text" | "number" | "date" | "textarea" | "select" | "email" | "tel" | "checkbox"
+export type FieldType = "text" | "number" | "date" | "datetime-local" | "textarea" | "select" | "email" | "tel" | "checkbox"
 export interface FieldDef {
   key: string
   label: string
