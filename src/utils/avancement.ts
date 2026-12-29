@@ -114,12 +114,12 @@ export function computeAvancement(
       if (vals.length > 0) {
         attrFilled++
         const first = onlyDate(
-          vals.sort((x, y) =>
+          vals.sort((x: Row, y: Row) =>
             String(x.dateSaisie).localeCompare(String(y.dateSaisie)),
           )[0]?.dateSaisie,
         )
         const last = onlyDate(
-          vals.sort((x, y) =>
+          vals.sort((x: Row, y: Row) =>
             String(y.dateSaisie).localeCompare(String(x.dateSaisie)),
           )[0]?.dateSaisie,
         )
@@ -148,7 +148,7 @@ export function computeAvancement(
     const bid = rowId(b, "idBeneficiaire")
     const missing: string[] = []
     let benefFirst: Date | null = null
-    refAttrs.forEach((at) => {
+    for (const at of refAttrs) {
       const attrId = rowId(at, "idAttribut")
       const vals = valsByAttrBenef.get(attrId)?.get(bid) ?? []
       if (vals.length === 0) {
@@ -161,8 +161,8 @@ export function computeAvancement(
         )
         if (first) benefFirst = parseDate(first)
       }
-    })
-    const status =
+    }
+    const status: "complete" | "empty" | "partial" =
       missing.length === 0
         ? "complete"
         : missing.length === refAttrs.length

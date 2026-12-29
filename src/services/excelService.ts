@@ -258,7 +258,7 @@ export function getAllColumns(workbook: ExcelWorkbook): string[] {
 /** Aplatir toutes les lignes de toutes les feuilles */
 export function flattenRows(
   workbook: ExcelWorkbook,
-): ExcelRow & { sheetName: string }[] {
+): (ExcelRow & { sheetName: string })[] {
   return workbook.sheets.flatMap((sheet) =>
     sheet.rows.map((r) => ({ ...r, sheetName: sheet.name })),
   )
