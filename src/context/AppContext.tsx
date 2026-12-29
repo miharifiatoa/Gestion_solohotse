@@ -17,17 +17,15 @@ import {
   type CommandeDto,
 } from "../services/commerceService"
 import type { NotificationDto } from "../services/notificationService"
-import {
-  mediaTaxonService,
-  type MediaTaxonDto,
-  type MediaTaxonWriteRequest,
+import type {
+  MediaTaxonDto,
+  MediaTaxonWriteRequest,
 } from "../services/mediaTaxonService"
-import {
-  mediaSerieService,
-  type MediaSerieDto,
-  type MediaSerieItemDto,
-  type MediaSerieWriteRequest,
-  type MediaSerieItemWriteRequest,
+import type {
+  MediaSerieDto,
+  MediaSerieItemDto,
+  MediaSerieWriteRequest,
+  MediaSerieItemWriteRequest,
 } from "../services/mediaSerieService"
 import {
   mediaClassificationService,
@@ -37,6 +35,10 @@ import {
 import { mediaAdmin } from "../services/mediaAdminService"
 import { hasToken } from "../utils/token"
 import { useNotificationsState } from "./useNotificationsState"
+import {
+  useSeriesState,
+  useTaxonsState,
+} from "./useTaxonsSeriesState"
 
 /* ═══════════════════════════ Types ═══════════════════════════ */
 
@@ -438,25 +440,31 @@ export function useAppState(
     resetNotifications,
   } = useNotificationsState(user)
 
-  const [categories, setCategories] = useState<MediaTaxonDto[]>([])
-  const [natures, setNatures] = useState<MediaTaxonDto[]>([])
-  const [taxonsLoading, setTaxonsLoading] = useState(false)
-
-  const [series, setSeries] = useState<MediaSerieDto[]>([])
-  const [seriesLoading, setSeriesLoading] = useState(false)
+  const {
+    categories,
+    natures,
+    taxonsLoading,
+    refreshTaxons,
+    createTaxon,
+    updateTaxon,
+    deleteTaxon,
+  } = useTaxonsState()
+  const {
+    series,
+    seriesLoading,
+    refreshSeries,
+    createSerie,
+    updateSerie,
+    deleteSerie,
+    getSerieItems,
+    addSerieItem,
+    removeSerieItem,
+    createSerieFromMedia,
+  } = useSeriesState()
 
   const cartRef = useRef(cart)
   cartRef.current = cart
   const syncedFor = useRef<string | number | null>(null)
-
-  const createSerieFromMedia = useCallback(
-    async (idMedia: number, req?: Partial<MediaSerieWriteRequest>) => {
-      const s = await mediaSerieService.createFromMedia(idMedia, req)
-      setSeries((prev) => [...prev, s])
-      return s
-    },
-    [],
-  )
 
   useEffect(() => {
     writeJSON(LS_FAV, favorites)
@@ -643,113 +651,6 @@ export function useAppState(
         prev.map((x) => (x.idCommande === c.idCommande ? { ...x, ...c } : x)),
       )
       return c
-    },
-    [],
-  )
-
-  /* ═══════════════════════════ Taxons ═══════════════════════════ */
-
-  const refreshTaxons = useCallback(async () => {
-    setTaxonsLoading(true)
-    try {
-      const [cats, nats] = await Promise.all([
-        mediaTaxonService.list("CATEGORIE"),
-        mediaTaxonService.list("NATURE"),
-      ])
-      setCategories(cats)
-      setNatures(nats)
-    } catch (e) {
-      console.warn("Taxons indisponibles :", getErrorMessage(e))
-    } finally {
-      setTaxonsLoading(false)
-    }
-  }, [])
-
-  const createTaxon = useCallback(async (req: MediaTaxonWriteRequest) => {
-    const t = await mediaTaxonService.create(req)
-    if (t.axe === "CATEGORIE") setCategories((prev) => [...prev, t])
-    else setNatures((prev) => [...prev, t])
-    return t
-  }, [])
-
-  const updateTaxon = useCallback(
-    async (id: number, req: MediaTaxonWriteRequest) => {
-      const t = await mediaTaxonService.update(id, req)
-      if (t.axe === "CATEGORIE")
-        setCategories((prev) => prev.map((x) => (x.idTaxon === id ? t : x)))
-      else setNatures((prev) => prev.map((x) => (x.idTaxon === id ? t : x)))
-      return t
-    },
-    [],
-  )
-
-  const deleteTaxon = useCallback(async (id: number) => {
-    await mediaTaxonService.remove(id)
-    setCategories((prev) => prev.filter((x) => x.idTaxon !== id))
-    setNatures((prev) => prev.filter((x) => x.idTaxon !== id))
-  }, [])
-
-  /* ═══════════════════════════ Séries ═══════════════════════════ */
-
-  const refreshSeries = useCallback(async () => {
-    setSeriesLoading(true)
-    try {
-      setSeries(await mediaSerieService.list())
-    } catch (e) {
-      console.warn("Séries indisponibles :", getErrorMessage(e))
-    } finally {
-      setSeriesLoading(false)
-    }
-  }, [])
-
-  const createSerie = useCallback(async (req: MediaSerieWriteRequest) => {
-    const s = await mediaSerieService.create(req)
-    setSeries((prev) => [...prev, s])
-    return s
-  }, [])
-
-  const updateSerie = useCallback(
-    async (id: number, req: MediaSerieWriteRequest) => {
-      const s = await mediaSerieService.update(id, req)
-      setSeries((prev) => prev.map((x) => (x.idSerie === id ? s : x)))
-      return s
-    },
-    [],
-  )
-
-  const deleteSerie = useCallback(async (id: number) => {
-    await mediaSerieService.remove(id)
-    setSeries((prev) => prev.filter((x) => x.idSerie !== id))
-  }, [])
-
-  const getSerieItems = useCallback(
-    async (idSerie: number) => mediaSerieService.items(idSerie),
-    [],
-  )
-
-  const addSerieItem = useCallback(
-    async (idSerie: number, req: MediaSerieItemWriteRequest) => {
-      const item = await mediaSerieService.addItem(idSerie, req)
-      setSeries((prev) =>
-        prev.map((x) =>
-          x.idSerie === idSerie ? { ...x, nbItems: (x.nbItems ?? 0) + 1 } : x,
-        ),
-      )
-      return item
-    },
-    [],
-  )
-
-  const removeSerieItem = useCallback(
-    async (idSerie: number, idMedia: number) => {
-      await mediaSerieService.removeItem(idSerie, idMedia)
-      setSeries((prev) =>
-        prev.map((x) =>
-          x.idSerie === idSerie
-            ? { ...x, nbItems: Math.max(0, (x.nbItems ?? 1) - 1) }
-            : x,
-        ),
-      )
     },
     [],
   )
