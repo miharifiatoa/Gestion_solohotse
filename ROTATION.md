@@ -32,3 +32,11 @@
 ---
 
 *Coordination avec `PURGE.md` §3 : la rotation cochée ci-dessus lève le prérequis « rotation préparée » de la purge.*
+
+## 4. Vérifications au lot 6 (2026-12-29) — arbre courant
+
+Contrôles par noms/comptages uniquement (aucune valeur lue ni affichée) :
+
+- Fichiers d'environnement suivis par Git : `.env.example` seul ; sa seule clé : `VITE_API_URL` (URL publique du backend, pas un secret).
+- Mentions de `minio.license` dans le code suivi (hors documentation) : **0**.
+- Le backend et MinIO sont hors dépôt (cf. `AUDIT.md`) : les identifiants à tourner vivent sur le serveur, pas dans Git. Hors rotations serveur, il n'y a donc aucune action « code » possible — la procédure du §2 s'exécute par l'exploitant, avec les cases du journal de bord de `PURGE.md` §5bis comme témoin d'avancement de la fenêtre.
