@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx"
+import readExcelFile from "read-excel-file/browser"
 
 // ==================== TYPES ====================
 
@@ -152,98 +152,203 @@ function fmtCell(v: any): string {
   return String(v ?? "").trim()
 }
 
-export function parseExcelFile(file: File): Promise<ExcelWorkbook> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
+// ==================== LIMITES & LECTURE ====================
 
-    reader.onload = (e) => {
-      try {
-        const data = e.target?.result
-        const workbook = XLSX.read(data, { type: "array", cellDates: true })
+/**
+ * Gardes anti-abus appliquées avant et pendant le parsing (lot 5).
+ * La bibliothèque précédente (`xlsx`) n'exposait aucun correctif sur le
+ * registre npm (paquet abandonné, vulnérabilités prototype-pollution et
+ * ReDoS) : le parsing passe par `read-excel-file` pour les .xlsx et par
+ * un lecteur CSV intégré. Les plafonds sont volontairement très
+ * au-dessus des usages légitimes (imports terrain de quelques milliers
+ * de lignes) : ce sont des butées anti-déni de service, pas des quotas.
+ */
+export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024
+export const MAX_SHEETS = 50
+export const MAX_ROWS_PER_SHEET = 200_000
+export const MAX_COLUMNS = 1_000
 
-        const sheets: ExcelSheet[] = workbook.SheetNames.map((name, index) => {
-          const ws = workbook.Sheets[name]
-          const rawRows: any[][] = XLSX.utils.sheet_to_json(ws, {
-            header: 1,
-            defval: "",
-            blankrows: false,
-          })
+function checkFileSize(file: File): void {
+  if (file.size > MAX_FILE_SIZE_BYTES) {
+    throw new Error(
+      `Fichier trop volumineux : ${Math.ceil(file.size / (1024 * 1024))} Mo (max ${MAX_FILE_SIZE_BYTES / (1024 * 1024)} Mo)`,
+    )
+  }
+}
 
-          if (rawRows.length === 0) {
-            return {
-              name,
-              index,
-              headers: [],
-              rows: [],
-              rawRows: [],
-              columnCount: 0,
-              rowCount: 0,
-              stats: { emptyRows: 0, emptyCells: 0 },
-            }
-          }
+/** Transforme les lignes brutes d'une feuille en ExcelSheet (en-têtes uniques, lignes entièrement vides écartées, comme l'ancien `blankrows: false`). */
+function toExcelSheet(
+  name: string,
+  index: number,
+  input: unknown[][],
+): ExcelSheet {
+  const rawRows: any[][] = input
+    .map((row) => row.map((c) => c ?? ""))
+    .filter((row) => row.some((c) => c !== ""))
 
-          // Largeur réelle = ligne la plus large (évite les cellules manquantes)
-          const width = rawRows.reduce((m, r) => Math.max(m, r.length), 0)
+  if (rawRows.length > MAX_ROWS_PER_SHEET) {
+    throw new Error(
+      `Feuille « ${name} » trop grande : ${rawRows.length} lignes (max ${MAX_ROWS_PER_SHEET})`,
+    )
+  }
 
-          // En-têtes uniques : "Nom", "Nom_2", ... (sinon les doublons s'écrasent dans row.data)
-          const seen = new Map<string, number>()
-          const headers = Array.from({ length: width }, (_, i) => {
-            const base = String(rawRows[0][i] ?? "").trim() || `Col_${i + 1}`
-            const n = (seen.get(base) ?? 0) + 1
-            seen.set(base, n)
-            return n === 1 ? base : `${base}_${n}`
-          })
-
-          const dataRows = rawRows.slice(1)
-          let emptyRows = 0
-          let emptyCells = 0
-
-          const rows: ExcelRow[] = dataRows.map((rowArr, rowIdx) => {
-            const isEmpty = rowArr.every((c) => c === "" || c == null)
-            if (isEmpty) emptyRows++
-
-            const data: Record<string, ExcelCellValue> = {}
-            headers.forEach((header, colIdx) => {
-              const raw = rowArr[colIdx] ?? ""
-              const formatted = fmtCell(raw)
-              if (!formatted) emptyCells++
-              data[header] = { raw, formatted }
-            })
-
-            return {
-              rowIndex: rowIdx,
-              data,
-              rawArray: rowArr,
-            }
-          })
-
-          return {
-            name,
-            index,
-            headers,
-            rows,
-            rawRows,
-            columnCount: headers.length,
-            rowCount: rows.length,
-            stats: { emptyRows, emptyCells },
-          }
-        })
-
-        resolve({
-          fileName: file.name,
-          fileSize: file.size,
-          sheetCount: sheets.length,
-          sheets,
-          parsedAt: new Date(),
-        })
-      } catch (err) {
-        reject(err)
-      }
+  if (rawRows.length === 0) {
+    return {
+      name,
+      index,
+      headers: [],
+      rows: [],
+      rawRows: [],
+      columnCount: 0,
+      rowCount: 0,
+      stats: { emptyRows: 0, emptyCells: 0 },
     }
+  }
 
-    reader.onerror = () => reject(new Error("Erreur lecture fichier"))
-    reader.readAsArrayBuffer(file)
+  const width = rawRows.reduce((m, r) => Math.max(m, r.length), 0)
+  if (width > MAX_COLUMNS) {
+    throw new Error(
+      `Feuille « ${name} » trop large : ${width} colonnes (max ${MAX_COLUMNS})`,
+    )
+  }
+
+  // En-têtes uniques : "Nom", "Nom_2", ... (sinon les doublons s'écrasent dans row.data)
+  const seen = new Map<string, number>()
+  const headers = Array.from({ length: width }, (_, i) => {
+    const base = String(rawRows[0][i] ?? "").trim() || `Col_${i + 1}`
+    const n = (seen.get(base) ?? 0) + 1
+    seen.set(base, n)
+    return n === 1 ? base : `${base}_${n}`
   })
+
+  const dataRows = rawRows.slice(1)
+  let emptyRows = 0
+  let emptyCells = 0
+
+  const rows: ExcelRow[] = dataRows.map((rowArr, rowIdx) => {
+    const isEmpty = rowArr.every((c) => c === "" || c == null)
+    if (isEmpty) emptyRows++
+
+    const data: Record<string, ExcelCellValue> = {}
+    headers.forEach((header, colIdx) => {
+      const raw = rowArr[colIdx] ?? ""
+      const formatted = fmtCell(raw)
+      if (!formatted) emptyCells++
+      data[header] = { raw, formatted }
+    })
+
+    return {
+      rowIndex: rowIdx,
+      data,
+      rawArray: rowArr,
+    }
+  })
+
+  return {
+    name,
+    index,
+    headers,
+    rows,
+    rawRows,
+    columnCount: headers.length,
+    rowCount: rows.length,
+    stats: { emptyRows, emptyCells },
+  }
+}
+
+/** Décode un CSV : UTF-8 strict, sinon Windows-1252 (exports Excel francophones courants). */
+async function decodeCsv(file: File): Promise<string> {
+  const buf = await file.arrayBuffer()
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buf)
+  } catch {
+    return new TextDecoder("windows-1252").decode(buf)
+  }
+}
+
+/** Petit lecteur CSV (guillemets type RFC 4180), délimiteur deviné sur la première ligne non vide. */
+function parseCsvText(text: string): string[][] {
+  const clean = text.replace(/^\uFEFF/, "")
+  const firstLine = clean.split(/\r\n|\r|\n/).find((l) => l.trim() !== "") ?? ""
+  let delimiter = ","
+  let best = -1
+  for (const d of [";", "\t", ","]) {
+    const n = firstLine.split(d).length - 1
+    if (n > best) {
+      best = n
+      delimiter = d
+    }
+  }
+  const rows: string[][] = []
+  let row: string[] = []
+  let cell = ""
+  let quoted = false
+  const pushCell = () => {
+    row.push(cell)
+    cell = ""
+  }
+  const pushRow = () => {
+    pushCell()
+    rows.push(row)
+    row = []
+  }
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i]
+    if (quoted) {
+      if (ch === '"') {
+        if (clean[i + 1] === '"') {
+          cell += '"'
+          i++
+        } else {
+          quoted = false
+        }
+      } else {
+        cell += ch
+      }
+    } else if (ch === '"' && cell === "") {
+      quoted = true
+    } else if (ch === delimiter) {
+      pushCell()
+    } else if (ch === "\r") {
+      if (clean[i + 1] !== "\n") pushRow()
+    } else if (ch === "\n") {
+      pushRow()
+    } else {
+      cell += ch
+    }
+  }
+  if (cell !== "" || row.length > 0) pushRow()
+  return rows
+}
+
+export async function parseExcelFile(file: File): Promise<ExcelWorkbook> {
+  checkFileSize(file)
+  const lowerName = file.name.toLowerCase()
+  let rawSheets: { name: string; data: unknown[][] }[]
+  if (lowerName.endsWith(".csv")) {
+    rawSheets = [
+      { name: file.name, data: parseCsvText(await decodeCsv(file)) },
+    ]
+  } else if (lowerName.endsWith(".xlsx")) {
+    const sheets = await readExcelFile(file, { trim: false })
+    if (sheets.length > MAX_SHEETS) {
+      throw new Error(
+        `Classeur trop volumineux : ${sheets.length} feuilles (max ${MAX_SHEETS})`,
+      )
+    }
+    rawSheets = sheets.map((s) => ({ name: s.sheet, data: s.data }))
+  } else {
+    throw new Error(
+      "Format non pris en charge : utilisez un fichier .xlsx ou .csv",
+    )
+  }
+  return {
+    fileName: file.name,
+    fileSize: file.size,
+    sheetCount: rawSheets.length,
+    sheets: rawSheets.map((s, i) => toExcelSheet(s.name, i, s.data)),
+    parsedAt: new Date(),
+  }
 }
 
 // ==================== UTILITAIRES ====================
