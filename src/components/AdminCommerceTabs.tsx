@@ -63,7 +63,7 @@ import { RefreshButton } from "./admin/RefreshButton"
 import { MediaCell } from "./admin/MediaCell"
 import { FormModal } from "./admin/FormModal"
 import { SelectionBar } from "./admin/SelectionBar"
-import { GroupedView, useMediaImage } from "./admin/GroupedView"
+import { GroupedView } from "./admin/GroupedView"
 
 import { fmtDate, fmtVal } from "../utils/formatters"
 import { NOTIF_TONE, SAISON_TONE, STATUT_MEDIA_TONE } from "../utils/toneMaps"
@@ -2994,7 +2994,6 @@ export function MediathequeTab({ onGoTab }: MediathequeTabProps) {
           onDetails={(m) => setDetailId(m.idMedia)}
           selected={selected}
           onToggleSelect={toggleSelect}
-          CardComponent={MediaBgCard}
         />
       )}
 
@@ -3017,7 +3016,7 @@ export function MediathequeTab({ onGoTab }: MediathequeTabProps) {
       {classifying && (
         <ClassificationModal
           mediaId={classifying.idMedia}
-          mediaTitre={classifying.titre}
+          mediaTitre={classifying.titre ?? undefined}
           onClose={() => setClassifying(null)}
           onSaved={() => {
             setClassifying(null)
@@ -3030,7 +3029,7 @@ export function MediathequeTab({ onGoTab }: MediathequeTabProps) {
       {grouping && (
         <GroupementModal
           mediaId={grouping.idMedia}
-          mediaTitre={grouping.titre}
+          mediaTitre={grouping.titre ?? undefined}
           onClose={() => setGrouping(null)}
           onSaved={() => {
             setGrouping(null)
