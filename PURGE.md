@@ -84,6 +84,27 @@ git push --force --mirror origin
 5. Conserver la sauvegarde §3 hors ligne le temps d'une validation complète, puis la détruire selon la politique de conservation applicable.
 6. Reprendre le cours normal : `.gitignore` du lot 1 empêche toute réintroduction des chemins purgés (les deux logos conservés restent les seules exceptions).
 
+## 5bis. Répétition effectuée au lot 5 (2026-12-29) — procédure validée, toujours NON poussée
+
+La procédure a été exécutée **en bac à sable** sur un clone miroir neuf du dépôt GitHub (`git clone --mirror`), avec `git filter-repo`, en trois passages — sans aucun force-push. Aucun contenu sensible n'a été lu ni affiché : vérifications par comptages uniquement.
+
+**Écarts assumés par rapport au §4** : au lieu de `--replace-text` sur l'ancien script d'import, `import-Anjabotretreke.sh` a été retiré de toute l'historique (`--invert-paths`), puis sa version courante (sûre, post-lot 1) a été restaurée par un commit ordinaire au sommet. Le contenu n'a jamais eu à être inspecté pour préparer un remplacement.
+
+**Résultats mesurés :**
+
+| Contrôle | Avant | Après |
+|---|---|---|
+| Taille du pack Git | 582,11 Mio | **1,04 Mio** |
+| Objets `data/media` / `data/css` / `minio.license` / `.deb` / `index.html.1` / script d'import | présents | **0** (chacun) |
+| `data/pict` dans l'historique | photos, documents internes, logos divers | **uniquement les 2 logos conservés** |
+| Commits | 41 | 40 (un commit vidé par la réécriture a été éliminé) |
+| Arbre du sommet réécrit vs `origin/main` | — | **identique** (même hash d'arbre `dd61e3e…`) |
+| Gates sur un clone de l'historique réécrit | — | typecheck 0 erreur, tests 112/112 (suite pré-lot 5), build OK |
+
+**Piège relevé pendant la répétition** : les fichiers aux noms à espaces (« fiche technique… .docx », « logo SOLOHOTSE officiel.jpg ») sont tronqués si on énumère les chemins par `awk` sur le champ après le hash — le second a failli échapper au premier passage. Énumérer en ne coupant qu'au **premier** espace, puis vérifier par `git log --name-only`.
+
+**Reste à la charge du propriétaire avant exécution réelle** (§3 inchangée) : rotations (`ROTATION.md`), sauvegarde miroir complète hors de l'environnement de l'agent, inventaire des clones/contributeurs et fenêtre de gel des pushes, recréation de `import-codes.local.csv` hors dépôt, décision d'hébergement des photos retirées. Après fusion du lot 5, répéter exactement la même procédure sur la nouvelle pointe (le script restauré sera alors celui du lot 5) : force-push du miroir, demande de purge au support GitHub, re-clonage de tous les contributeurs.
+
 ## 6. Alternative minimale (si la réécriture complète est refusée)
 
 Si le propriétaire refuse la réécriture : les fichiers ne sont plus suivis et le dépôt redevient léger pour les nouveaux clones **sur la base des nouveaux commits**, mais l'historique `efb0ad3` continuera de contenir les photos, le binaire de 81 Mo, les métadonnées internes et la liste de données personnelles. Cette alternative **ne** supprime pas le risque C-01 ; elle doit être assumée explicitement et documentée.

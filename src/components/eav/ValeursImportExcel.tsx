@@ -428,7 +428,7 @@ export default function ValeursImportExcel({ activite, onImported, onClose }: Pr
           <input
             ref={fileRef}
             type="file"
-            accept=".xlsx,.xls,.csv"
+            accept=".xlsx,.csv"
             className="hidden"
             onChange={pickFile}
           />

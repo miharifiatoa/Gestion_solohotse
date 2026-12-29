@@ -9,6 +9,7 @@ import {
 } from "../services/commerceService"
 import type { Media } from "../services/referenceService"
 import { fmtMoney } from "../services/deviseService"
+import { hasToken } from "../utils/token"
 
 /* ═══════════════════════════ Licences (cache module) ═══════════════════════════ */
 
@@ -176,14 +177,6 @@ export function toPhoto(
 }
 
 /* ═══════════════════════════ Ajout au panier ═══════════════════════════ */
-
-const hasToken = () => {
-  try {
-    return !!localStorage.getItem("token")
-  } catch {
-    return false
-  }
-}
 
 /**
  * Point d'entrée UNIQUE vers le panier pour la vitrine (catalogue, fiche, photographe).

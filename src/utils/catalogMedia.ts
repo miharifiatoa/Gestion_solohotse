@@ -1,11 +1,10 @@
-import type { Photo } from "../context/AppContext"
 import { fmtAmount, webPrice } from "../hooks/useStorefront"
 import type { Media } from "../services/referenceService"
 
 /**
  * Helpers purs du catalogue (extraits de CatalogPage au lot 4, code inchangé
- * sauf `metaRatio` typé sans `any`). Les définitions navigateur (`hasToken`,
- * `readParam`) tolèrent l'absence de localStorage/window comme avant.
+ * sauf `metaRatio` typé sans `any`). La définition navigateur (`readParam`)
+ * tolère l'absence de window comme avant. `hasToken` est partagé : voir utils/token.
  */
 
 export interface Info {
@@ -18,14 +17,6 @@ export interface Info {
 /* Mosaïque : bornes du ratio largeur/hauteur d'une carte */
 export const RATIO_MIN = 0.5
 export const RATIO_MAX = 2
-
-export const hasToken = () => {
-  try {
-    return !!localStorage.getItem("token")
-  } catch {
-    return false
-  }
-}
 
 export const readParam = (k: string, d: string) => {
   try {
@@ -99,31 +90,6 @@ export function metaRatio(m: Media): number | null {
 
 export const clampRatio = (r: number) =>
   Math.min(RATIO_MAX, Math.max(RATIO_MIN, r))
-
-/**
- * Conversion Media → Photo propre au catalogue. Volontairement distincte de
- * `toPhoto` (useStorefront) : `photographerId` constant et pas de `devise` —
- * écart historique conservé tel quel, unification à décider (lot 4).
- */
-export function catalogToPhoto(m: Media, src: string, info?: Info): Photo {
-  const id = String(m.idMedia)
-  return {
-    id,
-    title: m.titre ?? `Media #${id}`,
-    photographer: m.nomAuteur ?? "SOLOHOTSE",
-    photographerId: "solohotse",
-    price: webPrice(m) ?? 0,
-    category: info?.cat ?? m.liens?.[0]?.role ?? "—",
-    keywords: info?.tags ?? [],
-    rating: 4,
-    reviewCount: 0,
-    sales: 0,
-    unsplashId: src,
-    description: m.description ?? "",
-    status: "approved",
-    uploadedAt: m.creeLe,
-  }
-}
 
 /** Comptage par valeur (facettes du catalogue), tri décroissant puis alphabétique */
 export function facet(
