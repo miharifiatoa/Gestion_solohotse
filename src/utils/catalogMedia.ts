@@ -18,6 +18,12 @@ export interface Info {
 export const RATIO_MIN = 0.5
 export const RATIO_MAX = 2
 
+/* Anneau de focus visible partagé des éléments interactifs du catalogue */
+export const FOCUS =
+  "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+export const BTN_PRIMARY = `bg-[#0c0c0e] text-white font-medium hover:bg-[#1c1c1f] transition disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS}`
+export const BTN_OUTLINE = `border border-[#0c0c0e] text-[#0c0c0e] hover:bg-[#0c0c0e]/5 transition disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS}`
+
 export const readParam = (k: string, d: string) => {
   try {
     return new URLSearchParams(window.location.search).get(k) ?? d
