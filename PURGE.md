@@ -1,6 +1,6 @@
 # PURGE.md — Réécriture d'historique pour retirer les données sensibles
 
-> **Statut : procédure rédigée, NON exécutée.** Aucune réécriture d'historique, aucun force-push n'a eu lieu pendant le lot 1. Toute exécution requiert l'accord explicite du propriétaire du dépôt et une coordination avec toutes les personnes ayant cloné le dépôt.
+> **Statut : exécutée le 2026-12-30** (répétition n°3 + force-push, voir « Exécution réelle » au §5bis). Réserve consignée au journal : les rotations d'identifiants et la recréation de `import-codes.local.csv` hors dépôt restaient à exécuter au moment du push — elles demeurent dues en priorité.
 >
 > Contexte : l'audit `AUDIT.md` (constat C-01) et le lot 1 ont retiré du *suivi courant* les éléments ci-dessous (`git rm --cached`, fichiers conservés sur le disque du propriétaire), mais ils **restent présents dans l'historique Git** (commit `efb0ad3` et suivants) tant que le nettoyage ci-dessous n'est pas exécuté.
 
@@ -107,16 +107,16 @@ La procédure a été exécutée **en bac à sable** sur un clone miroir neuf du
 
 **Répétition n°2 (post-lot 5, 2026-12-29, pointe `5082392`)** : même procédure complète refaite sur un miroir neuf — pack 582,15 Mio → **1,07 Mio**, 49 → 48 commits, tous les comptages sensibles à 0, arbre du sommet réécrit **identique** à `origin/main` (`87b17ac…`), et gates verts sur le clone réécrit avec la suite du lot 5 (typecheck 0, **tests 138/138**, build OK). Trois passages `filter-repo` (dont le fichier au nom à espaces, dès le départ cette fois). La fenêtre de purge est donc **techniquement prête à lancer** : il ne reste que les cases de coordination du §3, toutes à la charge du propriétaire (voir le journal de bord ci-dessous). Rappel d'ordre : rotations d'abord (`ROTATION.md`), purge ensuite.
 
+**Exécution réelle (2026-12-30, pointe `e0ee694`, post-lot 8)** : répétition n°3 complète sur miroir neuf depuis GitHub, dans l'ordre du §5bis (3 passages `filter-repo`, restauration du script courant en commit séparé avec son mode exécutable, expiration des reflogs + gc). Résultats mesurés : pack **582,26 Mio → 1,16 Mio** ; comptages sensibles tous à **0** (`data/media`, `data/css`, `data/minio.license`, `.deb`, `index.html.1`, ancien script) ; seuls subsistent sous `data/` les 2 logos conservés ; arbre du sommet réécrit **identique** à l'ancien `origin/main` (`addc2917…`) ; gates sur clone réécrit : typecheck 0, lint 0 erreur/184 warnings, **216/216 tests**, build OK. **Force-push exécuté le 2026-12-30** : `main` `e0ee694` → `a84faf3`, branche de session `9971fd5` → `609bcb0` (même restauration du script appliquée aux deux branches) ; vérifié sur clone neuf du distant (pack ~1,5 Mio, comptages à 0, arbre identique). Les refs `refs/pull/*` (8 PR) pointent encore vers les anciens commits : purge des caches et références pendantes **à demander au support GitHub** par le propriétaire.
+
 ### Journal de bord de la fenêtre (à compléter par le propriétaire)
 
-- [ ] Rotations serveur exécutées (`ROTATION.md` §2) et anciennes clés révoquées — *non fait à ce jour*
-- [ ] Sauvegarde miroir complète du dépôt actuel réalisée hors de l'environnement de l'agent — *non confirmé*
-- [ ] Contributeurs/clones inventoriés et prévenus (« gel des pushes sur la fenêtre, re-clonage après purge ») — *non confirmé*
-- [ ] `import-codes.local.csv` recréé hors dépôt depuis la source légitime des codes — *non confirmé*
-- [ ] Destination des photos/librairies retirées décidée (stockage objet ou dépôt séparé) — *non décidé à ce jour*
-- [ ] Fenêtre (date/heure) fixée : ______
-- [ ] Exécution : les 3 passages `filter-repo` du §5bis sur un miroir neuf, restauration du script courant en commit séparé, vérifications par comptages, `git push --force --mirror origin` *(commande du propriétaire, quand les cases ci-dessus sont cochées)*
-- [ ] Après publication : demande de purge des caches au support GitHub, re-clonage de tous les contributeurs, contrôle `git ls-files` / taille du pack
+- [x] Sauvegarde miroir complète + contributeurs/clones prévenus (gel des pushes, re-clonage après purge) — *confirmés par le propriétaire le 2026-12-30*
+- [ ] Rotations serveur (`ROTATION.md` §2) — ***non exécutées au moment du push, sur décision explicite du propriétaire*** : les anciens identifiants restent **valides** tant qu'ils ne sont pas révoqués (la purge ne révoque rien) ; à exécuter en priorité
+- [ ] `import-codes.local.csv` recréé hors dépôt + destination des photos/librairies retirées — *non réglés au moment du push, à la charge du propriétaire*
+- [x] Fenêtre exécutée le **2026-12-30**
+- [x] Exécution : 3 passages `filter-repo` sur miroir neuf, restauration du script courant (même blob, même mode), comptages à 0, force-push des branches `main` et branche de session
+- [ ] Après publication : demande de purge au support GitHub (refs `pull/*` et caches des anciens commits, dont `e0ee694` et `9971fd5`), re-clonage de tous les contributeurs à faire confirmer, contrôle `git ls-files` / taille du pack
 
 ## 6. Alternative minimale (si la réécriture complète est refusée)
 
