@@ -23,6 +23,7 @@ export const FOCUS =
   "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 export const BTN_PRIMARY = `bg-[#0c0c0e] text-white font-medium hover:bg-[#1c1c1f] transition disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS}`
 export const BTN_OUTLINE = `border border-[#0c0c0e] text-[#0c0c0e] hover:bg-[#0c0c0e]/5 transition disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS}`
+export const FIELD = `rounded-md border border-[#e5e5e5] bg-white text-[#0c0c0e] text-sm outline-none ${FOCUS}`
 
 export const readParam = (k: string, d: string) => {
   try {
