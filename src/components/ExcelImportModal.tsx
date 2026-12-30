@@ -25,8 +25,12 @@ import {
   inputStyle,
 } from "./mediatheque/ui"
 import { SearchInput } from "./adminUi"
-import { field } from "./excelImport/styles"
-import { ColSelect, SrcPicker } from "./excelImport/SrcPicker"
+import { card, field, thStyle } from "./excelImport/styles"
+import type { Store, Log, ImportGoal, BenefConfig, ExistingAttrMap, NewAttrSpec, ValuesConfig, SheetConfig, ImportPlan } from "./excelImport/types"
+export type { GoalTarget, ImportGoal, BenefConfig, ExistingAttrMap, NewAttrSpec, ActivityCreate, ValuesConfig, SheetConfig, ImportPlan } from "./excelImport/types"
+import { ColSelect } from "./excelImport/SrcPicker"
+import { ColumnTreatment } from "./excelImport/ColumnTreatment"
+import { OptionCard } from "./excelImport/OptionCard"
 import {
   autoCode,
   cleanCode,
@@ -65,25 +69,12 @@ import {
   selSheets,
   stripCode,
   toOpts,
-  type Ctx,
   type FieldSpec,
   type InlineName,
   type Opt,
   type SRow,
   type Src,
 } from "../utils/excelImport"
-
-type Store = ReturnType<typeof useEntityStore>
-
-const card = { background: "var(--card)", border: "1px solid var(--border)" }
-const ghost = {
-  border: "1px solid var(--border)",
-  color: "var(--muted-foreground)",
-}
-const thStyle = {
-  background: "var(--secondary)",
-  borderBottom: "1px solid var(--border)",
-}
 
 // ==================== TYPES & CONFIG ====================
 
@@ -96,76 +87,6 @@ interface TargetSpec {
   icon: string
   fields: FieldSpec[]
 }
-interface Log {
-  label: string
-  created: number
-  existing: number
-  skipped?: number
-  errors: string[]
-}
-export type GoalTarget = "beneficiaires" | "valeurs" | "mixte"
-
-export interface ImportGoal {
-  target: GoalTarget
-  rootProgramme?: string
-}
-
-export interface BenefConfig {
-  enabled: boolean
-  match: "nom" | "code"
-  cols: Record<string, Src>
-  identCol: Src // colonne mixte Nom / Code / CIN, analysée cellule par cellule
-  zoneCols: Record<string, Src> // id du niveau → colonne (Région, District, Commune, Fokontany…)
-  niveau: string // niveau auquel les groupements sont rattachés
-  createZones: boolean
-  autoCode: boolean
-  groupement: string
-  localisation: string
-  groupementCol?: Src
-}
-
-export interface ExistingAttrMap {
-  col: string
-  partiel: boolean
-}
-
-export interface NewAttrSpec {
-  name: InlineName
-  col?: string // colonne des valeurs (si le nom n'est pas lu dans une colonne)
-  typeDonnee: string
-  partiel: boolean
-}
-
-export interface ActivityCreate {
-  name: InlineName
-  programmeId: string
-}
-
-export interface ValuesConfig {
-  enabled: boolean
-  activite: string
-  activiteCreate?: ActivityCreate
-  existingAttrs: Record<string, ExistingAttrMap>
-  newAttrs: NewAttrSpec[]
-  multi: boolean // une ligne = une valeur (plusieurs valeurs par bénéficiaire)
-  autoLinkGroupement: boolean // rattacher auto le groupement du bénéficiaire à l'activité si absent
-}
-
-export interface SheetConfig {
-  sheetIndex: number
-  sheetName: string
-  enabled: boolean
-  ctx: Ctx
-  benef: BenefConfig
-  values: ValuesConfig
-}
-
-export interface ImportPlan {
-  wb: ExcelWorkbook
-  goal: ImportGoal
-  sheets: SheetConfig[]
-}
-
 const REF_KEYS: EntityKey[] = [
   "niveaux",
   "localisations",
@@ -998,170 +919,6 @@ export async function runImportBatch(
 
   await store.reload()
   return logs
-}
-
-// ==================== COMPOSANTS UI ====================
-
-function ColumnTreatment({
-  label,
-  headers,
-  sheets,
-  sheetNames,
-  src,
-  onChange,
-  required,
-}: {
-  label: string
-  headers: string[]
-  sheets: ExcelSheet[]
-  sheetNames: string[]
-  src: Src
-  onChange: (p: Partial<Src>) => void
-  required?: boolean
-}) {
-  return (
-    <div className="min-w-0">
-      <span
-        className="text-[10px] uppercase tracking-wider block mb-0.5 truncate"
-        style={muted}
-        title={label}
-      >
-        {label}
-        {required && " *"}
-      </span>
-      <SrcPicker
-        headers={headers}
-        sheets={sheets}
-        sheetNames={sheetNames}
-        src={src}
-        onChange={onChange}
-      />
-    </div>
-  )
-}
-
-interface OptionCardProps {
-  label: string
-  options: Opt[]
-  value: string
-  onChange: (id: string) => void
-  placeholder?: string
-  detailOf?: (o: Opt) => string
-  disabled?: boolean
-  allowClear?: boolean
-}
-
-function OptionCard({
-  label,
-  options,
-  value,
-  onChange,
-  placeholder = "— Aucun —",
-  detailOf,
-  disabled,
-  allowClear = true,
-}: OptionCardProps) {
-  const [q, setQ] = useState("")
-  const selected = options.find((o) => String(o.id) === value)
-  const filtered = useMemo(() => {
-    const n = norm(q)
-    return (
-      n ? options.filter((o) => norm(o.label).includes(n)) : options
-    ).slice(0, 60)
-  }, [options, q])
-
-  return (
-    <div className="min-w-0">
-      <span
-        className="text-[10px] uppercase tracking-wider block mb-0.5"
-        style={muted}
-      >
-        {label}
-      </span>
-      {selected ? (
-        <div
-          className="flex items-center gap-2 px-2 py-1 rounded-md mb-1"
-          style={{ ...field, borderColor: "var(--primary)" }}
-        >
-          <Icon name="check" size={12} />
-          <span className="text-[11px] truncate flex-1" title={selected.label}>
-            {selected.label}
-          </span>
-          {detailOf && (
-            <span className="text-[10px] truncate max-w-[40%]" style={muted}>
-              {detailOf(selected)}
-            </span>
-          )}
-          {allowClear && (
-            <button
-              type="button"
-              onClick={() => onChange("")}
-              className="text-[10px] px-1 rounded"
-              style={ghost}
-              title="Retirer"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="text-[11px] mb-1 px-1" style={muted}>
-          {placeholder}
-        </div>
-      )}
-      <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Rechercher…"
-        className="w-full px-2 py-1 rounded text-[11px] outline-none mb-1"
-        style={field}
-        disabled={disabled}
-      />
-      <div
-        className="max-h-32 overflow-y-auto rounded-md"
-        style={{ border: "1px solid var(--border)" }}
-      >
-        {filtered.length === 0 ? (
-          <p className="p-2 text-[10px]" style={muted}>
-            Aucun résultat.
-          </p>
-        ) : (
-          <ul className="divide-y" style={{ borderColor: "var(--border)" }}>
-            {filtered.map((o) => {
-              const on = String(o.id) === value
-              return (
-                <li key={o.id}>
-                  <button
-                    type="button"
-                    onClick={() => onChange(String(o.id))}
-                    disabled={disabled}
-                    className="w-full text-left px-2 py-1 text-[11px] flex items-center gap-2"
-                    style={on ? { background: "var(--secondary)" } : undefined}
-                  >
-                    <span className="truncate flex-1" title={o.label}>
-                      {o.label}
-                    </span>
-                    {detailOf && (
-                      <span
-                        className="text-[10px] truncate max-w-[45%]"
-                        style={muted}
-                      >
-                        {detailOf(o)}
-                      </span>
-                    )}
-                    {on && <Icon name="check" size={12} />}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </div>
-      <p className="text-[10px] mt-0.5" style={muted}>
-        {options.length} disponible(s) · liste partagée (store)
-      </p>
-    </div>
-  )
 }
 
 // ==================== SECTION BÉNÉFICIAIRES ====================
